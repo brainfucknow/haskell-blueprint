@@ -4,6 +4,9 @@
 
 - Stable `generator-jhipster` is 9.4.0 (npm `latest`). It generates Spring
   Boot 4.1.1 and needs Node `^22.18.0 || >=24.11.0`.
+- The blueprint documentation was read from its source in the
+  `jhipster/jhipster.github.io` repository (`docs/modules/creating-a-blueprint.mdx`),
+  because `www.jhipster.tech` is blocked in the development sandbox.
 - The scaffold command is `jhipster generate-blueprint`. The scaffold in this
   repository was produced by it, JavaScript flavour, with a CLI
   (`jhipster-servant`).
@@ -98,10 +101,15 @@ Also verified by hand: an entity added to the generated Angular application
 (`Invoice`, with a relationship) adds two migration files, leaves the earlier
 ones untouched, and the application builds and passes its 179 examples.
 
+The GitHub Actions workflow of this repository ran the same checks on a clean
+runner for commit `4248115`: generator tests and the three sample jobs passed
+(Cypress from `cypress/included:16.0.0`, Chrome 153).
+
 Not verified:
 
-- The GitHub Actions workflows (of this repository and of generated
-  applications) have not run yet.
+- The workflow written for generated applications (`jhipster ci-cd`) has not
+  run on GitHub. Its steps are the ones the sample test runs, with Electron as
+  the Cypress browser, which passed locally for the Vue sample.
 - The Docker image has not been built. Only `docker build --check` and
   `docker compose config` ran, because package mirrors are not reachable from
   build containers in the development sandbox.

@@ -1,0 +1,1400 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SubGenerator servant-server of servant JHipster blueprint > entities from a JDL > adding an entity later > writes the service, DTO and mapper the entity asks for 1`] = `
+{
+  "server/src/App/Service/Dto/ShelfDTO.hs": {
+    "contents": "-- | What the REST resource of Shelf exchanges. Related entities are
+-- reduced to their id and the field chosen to display them.
+module App.Service.Dto.ShelfDTO
+  ( ShelfDTO (..)
+  ) where
+
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:?), (.=))
+import Data.Int (Int64)
+import Data.Text (Text)
+import JHipster.Types (Ref)
+
+data ShelfDTO = ShelfDTO
+  { id :: Maybe Int64
+  , code :: Maybe Text
+  , books :: Maybe [Ref]
+  }
+  deriving (Eq, Show)
+
+instance FromJSON ShelfDTO where
+  parseJSON = withObject "ShelfDTO" $ \\o ->
+    ShelfDTO
+      <$> o .:? "id"
+      <*> o .:? "code"
+      <*> o .:? "books"
+
+instance ToJSON ShelfDTO where
+  toJSON x =
+    object
+      [ "id" .= x.id
+      , "code" .= x.code
+      , "books" .= x.books
+      ]
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Service/Mapper/ShelfMapper.hs": {
+    "contents": "-- | Maps between ShelfJson and ShelfDTO.
+module App.Service.Mapper.ShelfMapper
+  ( toDto
+  , toEntity
+  ) where
+
+import App.Domain.Shelf (ShelfJson (..))
+import App.Service.Dto.ShelfDTO (ShelfDTO (..))
+import JHipster.Types (pickRef)
+
+toDto :: ShelfJson -> ShelfDTO
+toDto entity =
+  ShelfDTO
+    { id = entity.id
+    , code = entity.code
+    , books = map (pickRef ["title"]) <$> entity.books
+    }
+
+toEntity :: ShelfDTO -> ShelfJson
+toEntity dto =
+  ShelfJson
+    { id = dto.id
+    , code = dto.code
+    , books = dto.books
+    }
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Service/Shelf.hs": {
+    "contents": "-- | Business logic of Shelf. The REST resource goes through this
+-- module instead of the repository, so rules that span queries have a home.
+module App.Service.Shelf
+  ( delete
+  , findAll
+  , findOne
+  , partialUpdate
+  , save
+  , sortColumn
+  , update
+  ) where
+
+import App.Domain.Shelf (ShelfJson, mergeShelf, toShelf)
+import App.Repository.Shelf
+import Data.Int (Int64)
+import Data.Text (Text)
+import Database.Esqueleto.Experimental (OrderBy, SqlExpr)
+import JHipster.Env (DB)
+import JHipster.Pagination (Direction, Page, PageRequest)
+import JHipster.Validation (Validation)
+
+-- | Validates and stores a new Shelf. Returns the id.
+save :: ShelfJson -> Validation (DB Int64)
+save body = (\`insertShelf\` body) <$> toShelf body
+
+-- | Validates and replaces an existing Shelf.
+update :: Int64 -> ShelfJson -> Validation (DB ())
+update key body = (\\row -> replaceShelf key row body) <$> toShelf body
+
+-- | Applies a merge patch to the stored value.
+partialUpdate :: ShelfJson -> ShelfJson -> ShelfJson
+partialUpdate = mergeShelf
+
+findAll :: [Columns -> SqlExpr OrderBy] -> Maybe PageRequest -> Bool -> DB (Page ShelfJson)
+findAll = findAllShelves
+
+findOne :: Int64 -> DB (Maybe ShelfJson)
+findOne = findShelf
+
+delete :: Int64 -> DB ()
+delete = deleteShelf
+
+sortColumn :: Text -> Maybe (Direction -> Columns -> SqlExpr OrderBy)
+sortColumn = shelfSortColumn
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Web/Rest/Shelf.hs": {
+    "contents": "-- | The REST resource of Shelf.
+module App.Web.Rest.Shelf
+  ( ShelfApi
+  , shelfServer
+  ) where
+
+import App.Domain.Shelf (ShelfJson (..))
+import App.Info (alertPrefix)
+import App.Service.Dto.ShelfDTO (ShelfDTO (..))
+import App.Service.Mapper.ShelfMapper (toDto, toEntity)
+import App.Service.Shelf qualified as Service
+import Data.Int (Int64)
+import JHipster.Auth (Protected, guarded)
+import JHipster.Env (AppM, runDb)
+import JHipster.Pagination (Page (..))
+import JHipster.Rest (Alerted, Created, MergePatchJSON, Resource (..), createEntity, deleteEntity, getEntity, mapResource, patchEntity, updateEntity)
+import Servant
+
+type ShelfApi = "shelves" :> Protected :> ShelfRoutes
+
+type ShelfRoutes =
+  ReqBody '[JSON] ShelfDTO :> Verb 'POST 201 '[JSON] (Created ShelfDTO)
+    :<|> Capture "id" Int64 :> ReqBody '[JSON] ShelfDTO :> Put '[JSON] (Alerted ShelfDTO)
+    :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] ShelfDTO :> Patch '[JSON] (Alerted ShelfDTO)
+    :<|> Get '[JSON] [ShelfDTO]
+    :<|> Capture "id" Int64 :> Get '[JSON] ShelfDTO
+    :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+
+shelfServer :: ServerT ShelfApi AppM
+shelfServer auth =
+  guarded (Proxy @ShelfRoutes) auth $
+    createEntity resource
+      :<|> updateEntity resource
+      :<|> patchEntity resource
+      :<|> list
+      :<|> getEntity resource
+      :<|> deleteEntity resource
+
+resource :: Resource ShelfDTO
+resource = mapResource toDto toEntity entityResource
+
+entityResource :: Resource ShelfJson
+entityResource =
+  Resource
+    { name = "shelf"
+    , alertKey = alertPrefix <> ".shelf"
+    , path = "/api/shelves"
+    , getId = (.id)
+    , find = Service.findOne
+    , create = Service.save
+    , replace = Service.update
+    , merge = Service.partialUpdate
+    , remove = Service.delete
+    }
+
+list :: AppM [ShelfDTO]
+list = map toDto . (.items) <$> runDb (Service.findAll [] Nothing True)
+",
+    "stateCleared": "modified",
+  },
+}
+`;
+
+exports[`SubGenerator servant-server of servant JHipster blueprint > entities from a JDL > lists the migrations in apply order: tables, then constraints 1`] = `
+{
+  "server/migrations/index.txt": {
+    "contents": "# Migrations in the order they are applied. One file name per line.
+# The backend applies missing ones at startup and never reruns a file.
+# Do not edit or reorder files that have been applied to a database.
+00000000000000_initial_schema.sql
+20231230191845_added_entity_Author.sql
+20231230191945_added_entity_Book.sql
+20231230191945_added_entity_constraints_Book.sql
+# jhipster-needle-migration-add-file - JHipster will add generated migrations here
+",
+    "stateCleared": "modified",
+  },
+}
+`;
+
+exports[`SubGenerator servant-server of servant JHipster blueprint > entities from a JDL > writes models, migrations and one module set per entity 1`] = `
+{
+  "server/migrations/00000000000000_initial_schema.sql": {
+    "contents": "-- Users and authorities of a JHipster application, with the default accounts
+-- admin/admin and user/user.
+
+CREATE TABLE jhi_user (
+    id bigint GENERATED BY DEFAULT AS IDENTITY (START WITH 1050) PRIMARY KEY,
+    login varchar(50) NOT NULL,
+    password_hash varchar(60) NOT NULL,
+    first_name varchar(50),
+    last_name varchar(50),
+    email varchar(254),
+    image_url varchar(256),
+    activated boolean NOT NULL,
+    lang_key varchar(10),
+    activation_key varchar(64),
+    reset_key varchar(64),
+    created_by varchar(50) NOT NULL,
+    created_date timestamptz,
+    reset_date timestamptz,
+    last_modified_by varchar(50),
+    last_modified_date timestamptz,
+    CONSTRAINT ux_user_login UNIQUE (login),
+    CONSTRAINT ux_user_email UNIQUE (email)
+);
+
+CREATE TABLE jhi_authority (
+    name varchar(50) PRIMARY KEY
+);
+
+CREATE TABLE jhi_user_authority (
+    user_id bigint NOT NULL REFERENCES jhi_user (id),
+    authority_name varchar(50) NOT NULL REFERENCES jhi_authority (name),
+    PRIMARY KEY (user_id, authority_name)
+);
+
+INSERT INTO jhi_authority (name) VALUES ('ROLE_ADMIN'), ('ROLE_USER');
+
+INSERT INTO jhi_user (id, login, password_hash, first_name, last_name, email, image_url, activated, lang_key, created_by, last_modified_by)
+VALUES
+    (1, 'admin', '$2a$10$gSAhZrxMllrbgj/kkK9UceBPpChGWJA7SYIb1Mqo.n5aNLq1/oRrC', 'Administrator', 'Administrator', 'admin@localhost', '', true, 'en', 'system', 'system'),
+    (2, 'user', '$2a$10$VEjxo0jq2YG9Rbk2HmX9S.k1uZBGYUHdUcid3g/vfiEl7lwWgOH/K', 'User', 'User', 'user@localhost', '', true, 'en', 'system', 'system');
+
+INSERT INTO jhi_user_authority (user_id, authority_name)
+VALUES (1, 'ROLE_ADMIN'), (1, 'ROLE_USER'), (2, 'ROLE_USER');
+",
+    "stateCleared": "modified",
+  },
+  "server/migrations/20231230191845_added_entity_Author.sql": {
+    "contents": "-- Creates the table of entity Author.
+
+CREATE TABLE author (
+    id bigint GENERATED BY DEFAULT AS IDENTITY (START WITH 1050) PRIMARY KEY,
+    name varchar(80) NOT NULL,
+    born date
+);
+",
+    "stateCleared": "modified",
+  },
+  "server/migrations/20231230191945_added_entity_Book.sql": {
+    "contents": "-- Creates the table of entity Book.
+
+CREATE TABLE book (
+    id bigint GENERATED BY DEFAULT AS IDENTITY (START WITH 1050) PRIMARY KEY,
+    title varchar(255) NOT NULL,
+    genre varchar(255),
+    price numeric(21,2),
+    cover bytea,
+    cover_content_type varchar(255),
+    author_id bigint NOT NULL,
+    CONSTRAINT ux_book__title UNIQUE (title)
+);
+",
+    "stateCleared": "modified",
+  },
+  "server/migrations/20231230191945_added_entity_constraints_Book.sql": {
+    "contents": "-- Foreign keys and join tables of entity Book.
+
+ALTER TABLE book ADD CONSTRAINT fk_book__author_id FOREIGN KEY (author_id) REFERENCES author (id);
+",
+    "stateCleared": "modified",
+  },
+  "server/migrations/index.txt": {
+    "contents": "# Migrations in the order they are applied. One file name per line.
+# The backend applies missing ones at startup and never reruns a file.
+# Do not edit or reorder files that have been applied to a database.
+00000000000000_initial_schema.sql
+20231230191845_added_entity_Author.sql
+20231230191945_added_entity_Book.sql
+20231230191945_added_entity_constraints_Book.sql
+# jhipster-needle-migration-add-file - JHipster will add generated migrations here
+",
+    "stateCleared": "modified",
+  },
+  "server/migrations/schema-state.json": {
+    "contents": "{
+  "comment": "Written by generator-jhipster-servant. The schema the files in index.txt add up to. Do not edit.",
+  "entities": {
+    "Author": {
+      "table": "author",
+      "columns": {
+        "name": {
+          "type": "varchar(80)",
+          "nullable": false,
+          "unique": false
+        },
+        "born": {
+          "type": "date",
+          "nullable": true,
+          "unique": false
+        }
+      },
+      "foreignKeys": {},
+      "joinTables": {}
+    },
+    "Book": {
+      "table": "book",
+      "columns": {
+        "title": {
+          "type": "varchar(255)",
+          "nullable": false,
+          "unique": true
+        },
+        "genre": {
+          "type": "varchar(255)",
+          "nullable": true,
+          "unique": false
+        },
+        "price": {
+          "type": "numeric(21,2)",
+          "nullable": true,
+          "unique": false
+        },
+        "cover": {
+          "type": "bytea",
+          "nullable": true,
+          "unique": false
+        },
+        "cover_content_type": {
+          "type": "varchar(255)",
+          "nullable": true,
+          "unique": false
+        },
+        "author_id": {
+          "type": "bigint",
+          "nullable": false,
+          "unique": false
+        }
+      },
+      "foreignKeys": {
+        "author_id": {
+          "references": "author"
+        }
+      },
+      "joinTables": {}
+    }
+  },
+  "versions": [
+    "20231230191845",
+    "20231230191945"
+  ]
+}
+",
+    "stateCleared": "modified",
+  },
+  "server/models/Author.persistentmodels": {
+    "contents": "-- Entity Author. The table is created by the files under migrations/.
+Author sql=author
+    name Text sql=name
+    born Day Maybe sql=born
+    deriving Eq Show
+",
+    "stateCleared": "modified",
+  },
+  "server/models/Book.persistentmodels": {
+    "contents": "-- Entity Book. The table is created by the files under migrations/.
+Book sql=book
+    title Text sql=title
+    genre Genre Maybe sql=genre
+    price Scientific Maybe sql=price
+    cover ByteString Maybe sql=cover
+    coverContentType Text Maybe sql=cover_content_type
+    authorId AuthorId sql=author_id
+    deriving Eq Show
+",
+    "stateCleared": "modified",
+  },
+  "server/models/User.persistentmodels": {
+    "contents": "-- The built-in users and authorities of a JHipster application.
+User sql=jhi_user
+    login Text sql=login
+    passwordHash Text sql=password_hash
+    firstName Text Maybe sql=first_name
+    lastName Text Maybe sql=last_name
+    email Text Maybe sql=email
+    imageUrl Text Maybe sql=image_url
+    activated Bool sql=activated
+    langKey Text Maybe sql=lang_key
+    activationKey Text Maybe sql=activation_key
+    resetKey Text Maybe sql=reset_key
+    createdBy Text sql=created_by
+    createdDate UTCTime Maybe sql=created_date
+    resetDate UTCTime Maybe sql=reset_date
+    lastModifiedBy Text Maybe sql=last_modified_by
+    lastModifiedDate UTCTime Maybe sql=last_modified_date
+    UniqueUserLogin login
+    deriving Eq Show
+
+Authority sql=jhi_authority
+    name Text sql=name
+    Primary name
+    deriving Eq Show
+
+UserAuthority sql=jhi_user_authority
+    userId UserId sql=user_id
+    authorityName AuthorityId sql=authority_name
+    Primary userId authorityName
+    deriving Eq Show
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Api.hs": {
+    "contents": "-- | The API of the application as one Servant type.
+module App.Api
+  ( Api
+  , EntityApi
+  , api
+  , server
+  ) where
+
+import App.Web.Rest.Author (AuthorApi, authorServer)
+import App.Web.Rest.Book (BookApi, bookServer)
+import JHipster.Account (AccountApi, accountServer)
+import JHipster.Env (AppM)
+import JHipster.Management (ManagementApi, managementServer)
+import JHipster.UserManagement (UserApi, userServer)
+import Servant
+
+-- jhipster-needle-api-add-import - JHipster will add entity imports here
+
+type Api =
+  "management" :> ManagementApi
+    :<|> "api" :> AccountApi
+    :<|> "api" :> UserApi
+    :<|> "api" :> EntityApi
+
+-- | One line per entity, each defined in its own module.
+type EntityApi =
+  EmptyAPI
+    :<|> AuthorApi
+    :<|> BookApi
+
+-- jhipster-needle-api-add-type - JHipster will add entity API types here
+
+api :: Proxy Api
+api = Proxy
+
+server :: ServerT Api AppM
+server =
+  managementServer
+    :<|> accountServer
+    :<|> userServer
+    :<|> entityServer
+
+entityServer :: ServerT EntityApi AppM
+entityServer =
+  emptyServer
+    :<|> authorServer
+    :<|> bookServer
+
+-- jhipster-needle-api-add-server - JHipster will add entity servers here
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Domain/Author.hs": {
+    "contents": "-- | Author as it travels over HTTP, with its validation rules.
+module App.Domain.Author
+  ( AuthorJson (..)
+  , fromAuthor
+  , mergeAuthor
+  , authorPairs
+  , authorRef
+  , toAuthor
+  ) where
+
+import App.Model (Author (..))
+import Control.Applicative ((<|>))
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:?), (.=))
+import Data.Aeson.Types (Pair)
+import Data.Int (Int64)
+import Data.Text (Text)
+import Data.Time (Day)
+import Database.Persist.Sql (Entity (..), fromSqlKey)
+import JHipster.Types (Ref, refWith)
+import JHipster.Validation (Validation, check, required, size)
+
+-- | Every property is optional on the wire. 'toAuthor' decides what is required.
+data AuthorJson = AuthorJson
+  { id :: Maybe Int64
+  , name :: Maybe Text
+  , born :: Maybe Day
+  }
+  deriving (Eq, Show)
+
+instance FromJSON AuthorJson where
+  parseJSON = withObject "Author" $ \\o ->
+    AuthorJson
+      <$> o .:? "id"
+      <*> o .:? "name"
+      <*> o .:? "born"
+
+instance ToJSON AuthorJson where
+  toJSON = object . authorPairs
+
+-- | The fields without the relationships, as other entities nest them.
+authorPairs :: AuthorJson -> [Pair]
+authorPairs x =
+  [ "id" .= x.id
+  , "name" .= x.name
+  , "born" .= x.born
+  ]
+
+-- | A stored row. Relationships are left unset, the repository fills them.
+fromAuthor :: Entity Author -> AuthorJson
+fromAuthor (Entity key row) =
+  AuthorJson
+    { id = Just (fromSqlKey key)
+    , name = Just row.authorName
+    , born = row.authorBorn
+    }
+
+-- | A row nested in another entity: the id and the fields.
+authorRef :: Entity Author -> Ref
+authorRef row = refWith (fromSqlKey (entityKey row)) (authorPairs (fromAuthor row))
+
+-- | Checks every validation rule and builds the row to store.
+toAuthor :: AuthorJson -> Validation Author
+toAuthor x =
+  Author
+    <$> required "name" [size 0 80] x.name
+    <*> check "born" [] x.born
+
+-- | A merge patch: properties set in the patch win, the others keep their value.
+mergeAuthor :: AuthorJson -> AuthorJson -> AuthorJson
+mergeAuthor existing patch =
+  AuthorJson
+    { id = existing.id
+    , name = patch.name <|> existing.name
+    , born = patch.born <|> existing.born
+    }
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Domain/Book.hs": {
+    "contents": "-- | Book as it travels over HTTP, with its validation rules.
+module App.Domain.Book
+  ( BookJson (..)
+  , fromBook
+  , mergeBook
+  , bookPairs
+  , bookRef
+  , toBook
+  ) where
+
+import App.Enum.Genre (Genre)
+import App.Model (Book (..))
+import Control.Applicative ((<|>))
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:?), (.=))
+import Data.Aeson.Types (Pair)
+import Data.ByteString (ByteString)
+import Data.Int (Int64)
+import Data.Scientific (Scientific)
+import Data.Text (Text)
+import Database.Persist.Sql (Entity (..), fromSqlKey)
+import JHipster.Types (Base64 (..), Decimal (..), Ref, fromBase64, fromDecimal, refKey, refWith)
+import JHipster.Validation (Validation, atLeast, check, required)
+
+-- | Every property is optional on the wire. 'toBook' decides what is required.
+data BookJson = BookJson
+  { id :: Maybe Int64
+  , title :: Maybe Text
+  , genre :: Maybe Genre
+  , price :: Maybe Scientific
+  , cover :: Maybe ByteString
+  , coverContentType :: Maybe Text
+  , author :: Maybe Ref
+  }
+  deriving (Eq, Show)
+
+instance FromJSON BookJson where
+  parseJSON = withObject "Book" $ \\o ->
+    BookJson
+      <$> o .:? "id"
+      <*> o .:? "title"
+      <*> o .:? "genre"
+      <*> (fmap fromDecimal <$> o .:? "price")
+      <*> (fmap fromBase64 <$> o .:? "cover")
+      <*> o .:? "coverContentType"
+      <*> o .:? "author"
+
+instance ToJSON BookJson where
+  toJSON x =
+    object
+      ( bookPairs x
+          <> [ "author" .= x.author
+             ]
+      )
+
+-- | The fields without the relationships, as other entities nest them.
+bookPairs :: BookJson -> [Pair]
+bookPairs x =
+  [ "id" .= x.id
+  , "title" .= x.title
+  , "genre" .= x.genre
+  , "price" .= fmap Decimal x.price
+  , "cover" .= fmap Base64 x.cover
+  , "coverContentType" .= x.coverContentType
+  ]
+
+-- | A stored row. Relationships are left unset, the repository fills them.
+fromBook :: Entity Book -> BookJson
+fromBook (Entity key row) =
+  BookJson
+    { id = Just (fromSqlKey key)
+    , title = Just row.bookTitle
+    , genre = row.bookGenre
+    , price = row.bookPrice
+    , cover = row.bookCover
+    , coverContentType = row.bookCoverContentType
+    , author = Nothing
+    }
+
+-- | A row nested in another entity: the id and the fields.
+bookRef :: Entity Book -> Ref
+bookRef row = refWith (fromSqlKey (entityKey row)) (bookPairs (fromBook row))
+
+-- | Checks every validation rule and builds the row to store.
+toBook :: BookJson -> Validation Book
+toBook x =
+  Book
+    <$> required "title" [] x.title
+    <*> check "genre" [] x.genre
+    <*> check "price" [atLeast 0 "0"] x.price
+    <*> check "cover" [] x.cover
+    <*> check "coverContentType" [] x.coverContentType
+    <*> required "author" [] (refKey <$> x.author)
+
+-- | A merge patch: properties set in the patch win, the others keep their value.
+mergeBook :: BookJson -> BookJson -> BookJson
+mergeBook existing patch =
+  BookJson
+    { id = existing.id
+    , title = patch.title <|> existing.title
+    , genre = patch.genre <|> existing.genre
+    , price = patch.price <|> existing.price
+    , cover = patch.cover <|> existing.cover
+    , coverContentType = patch.coverContentType <|> existing.coverContentType
+    , author = patch.author <|> existing.author
+    }
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Enum/Genre.hs": {
+    "contents": "-- | The JDL enum Genre.
+module App.Enum.Genre
+  ( Genre (..)
+  ) where
+
+import Data.Aeson (FromJSON, ToJSON)
+import Database.Persist.Sql (PersistField, PersistFieldSql)
+import JHipster.Enum (JdlEnum (..))
+
+data Genre
+  = NOVEL
+  | POETRY
+  deriving stock (Bounded, Enum, Eq, Show)
+  deriving (FromJSON, ToJSON, PersistField, PersistFieldSql) via (JdlEnum Genre)
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Info.hs": {
+    "contents": "-- | Names derived from the application's base name.
+module App.Info
+  ( AlertHeader
+  , ParamsHeader
+  , alertPrefix
+  , appName
+  , appVersion
+  ) where
+
+import Data.Text (Text)
+
+-- | Header the clients read the alert translation key from.
+type AlertHeader = "X-libraryApp-alert"
+
+type ParamsHeader = "X-libraryApp-params"
+
+appName :: Text
+appName = "library"
+
+appVersion :: Text
+appVersion = "0.0.1"
+
+-- | Prefix of entity alert keys, @libraryApp.department.created@.
+alertPrefix :: Text
+alertPrefix = "libraryApp"
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Model.hs": {
+    "contents": "{-# LANGUAGE FieldSelectors #-}
+{-# LANGUAGE GADTs #-}
+{-# LANGUAGE QuasiQuotes #-}
+{-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE TypeFamilies #-}
+{-# LANGUAGE UndecidableInstances #-}
+{-# OPTIONS_GHC -Wno-missing-export-lists -Wno-unused-imports #-}
+
+-- | The Persistent schema. One file per entity under @models/@; the SQL
+-- migrations under @migrations/@ create the matching tables.
+module App.Model where
+
+import App.Enum.Genre (Genre)
+import Data.ByteString (ByteString)
+import Data.Int (Int32, Int64)
+import Data.Scientific (Scientific)
+import Data.Text (Text)
+import Data.Time (Day, TimeOfDay, UTCTime)
+import Data.UUID (UUID)
+import Database.Persist.Quasi (lowerCaseSettings)
+import Database.Persist.TH (mkPersist, persistManyFileWith, share, sqlSettings)
+import JHipster.Orphans ()
+import JHipster.Types (Duration)
+
+-- jhipster-needle-model-add-import - JHipster will add enum imports here
+
+share
+  [mkPersist sqlSettings]
+  $( persistManyFileWith
+       lowerCaseSettings
+       [ "models/User.persistentmodels"
+       , "models/Author.persistentmodels"
+       , "models/Book.persistentmodels"
+       -- jhipster-needle-model-add-file - JHipster will add entity model files here
+       ]
+   )
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Repository/Author.hs": {
+    "contents": "-- | Queries for Author.
+module App.Repository.Author
+  ( Columns
+  , deleteAuthor
+  , findAuthor
+  , findAllAuthors
+  , insertAuthor
+  , replaceAuthor
+  , authorSortColumn
+  ) where
+
+import App.Domain.Author (AuthorJson (..), fromAuthor)
+import App.Model
+import Data.Foldable (for_)
+import Data.Int (Int64)
+import Data.Maybe (listToMaybe)
+import Data.Text (Text)
+import Database.Esqueleto.Experimental
+import JHipster.Env (DB)
+import JHipster.Pagination (Direction, Page (..), PageRequest (..), order, pageOffset)
+
+-- | What a query selects: the row.
+type Columns = SqlExpr (Entity Author)
+
+type Row = Entity Author
+
+joined :: SqlQuery Columns
+joined = from (table @Author)
+
+-- | The properties a list can be sorted by.
+authorSortColumn :: Text -> Maybe (Direction -> Columns -> SqlExpr OrderBy)
+authorSortColumn = \\case
+  "id" -> Just (\\direction self -> order (self ^. AuthorId) direction)
+  "name" -> Just (\\direction self -> order (self ^. AuthorName) direction)
+  "born" -> Just (\\direction self -> order (self ^. AuthorBorn) direction)
+  _ -> Nothing
+
+toJson :: Row -> AuthorJson
+toJson = fromAuthor
+
+-- | Without a page request the whole table is returned.
+findAllAuthors :: [Columns -> SqlExpr OrderBy] -> Maybe PageRequest -> Bool -> DB (Page AuthorJson)
+findAllAuthors ordering page _ = do
+  rows <- select $ do
+    columns@self <- joined
+    orderBy (map ($ columns) ordering <> [asc (self ^. AuthorId)])
+    for_ page $ \\request -> limit request.size >> offset (pageOffset request)
+    pure columns
+  total <- case page of
+    Nothing -> pure (fromIntegral (length rows))
+    Just _ -> maybe 0 unValue . listToMaybe <$> select (from (table @Author) >> pure countRows)
+  pure Page{items = map toJson rows, total}
+
+findAuthor :: Int64 -> DB (Maybe AuthorJson)
+findAuthor key = do
+  rows <- select $ do
+    columns@self <- joined
+    where_ (self ^. AuthorId ==. val (toSqlKey key))
+    pure columns
+  pure (toJson <$> listToMaybe rows)
+
+-- | Stores a new row. Returns the id.
+insertAuthor :: Author -> AuthorJson -> DB Int64
+insertAuthor row _ = do
+  key <- insert row
+  pure (fromSqlKey key)
+
+-- | Replaces every column of an existing row.
+replaceAuthor :: Int64 -> Author -> AuthorJson -> DB ()
+replaceAuthor key row _ = replace (toSqlKey key) row
+
+-- | Deleting an id that does not exist is not an error.
+deleteAuthor :: Int64 -> DB ()
+deleteAuthor key = deleteKey (toSqlKey key :: AuthorId)
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Repository/Book.hs": {
+    "contents": "-- | Queries for Book.
+module App.Repository.Book
+  ( Columns
+  , deleteBook
+  , findBook
+  , findAllBooks
+  , insertBook
+  , replaceBook
+  , bookSortColumn
+  ) where
+
+import App.Domain.Author (authorRef)
+import App.Domain.Book (BookJson (..), fromBook)
+import App.Model
+import Data.Foldable (for_)
+import Data.Int (Int64)
+import Data.Maybe (listToMaybe)
+import Data.Text (Text)
+import Database.Esqueleto.Experimental
+import JHipster.Env (DB)
+import JHipster.Pagination (Direction, Page (..), PageRequest (..), order, pageOffset)
+
+-- | What a query selects: the row and the rows its to-one relationships point at.
+type Columns =
+  ( SqlExpr (Entity Book)
+  , SqlExpr (Maybe (Entity Author))
+  )
+
+type Row = (Entity Book, Maybe (Entity Author))
+
+joined :: SqlQuery Columns
+joined = do
+  (self :& authorRel) <-
+    from $
+      table @Book
+        \`leftJoin\` table @Author
+          \`on\` (\\(self :& authorRel) -> just (self ^. BookAuthorId) ==. authorRel ?. AuthorId)
+  pure (self, authorRel)
+
+-- | The properties a list can be sorted by.
+bookSortColumn :: Text -> Maybe (Direction -> Columns -> SqlExpr OrderBy)
+bookSortColumn = \\case
+  "id" -> Just (\\direction (self, _) -> order (self ^. BookId) direction)
+  "title" -> Just (\\direction (self, _) -> order (self ^. BookTitle) direction)
+  "genre" -> Just (\\direction (self, _) -> order (self ^. BookGenre) direction)
+  "price" -> Just (\\direction (self, _) -> order (self ^. BookPrice) direction)
+  "coverContentType" -> Just (\\direction (self, _) -> order (self ^. BookCoverContentType) direction)
+  "author.id" -> Just (\\direction (self, _) -> order (self ^. BookAuthorId) direction)
+  "author.name" -> Just (\\direction (_, authorRel) -> order (authorRel ?. AuthorName) direction)
+  _ -> Nothing
+
+toJson :: Row -> BookJson
+toJson (self, authorRel) =
+  (fromBook self)
+    { author = authorRef <$> authorRel
+    }
+
+-- | Without a page request the whole table is returned.
+findAllBooks :: [Columns -> SqlExpr OrderBy] -> Maybe PageRequest -> Bool -> DB (Page BookJson)
+findAllBooks ordering page _ = do
+  rows <- select $ do
+    columns@(self, _) <- joined
+    orderBy (map ($ columns) ordering <> [asc (self ^. BookId)])
+    for_ page $ \\request -> limit request.size >> offset (pageOffset request)
+    pure columns
+  total <- case page of
+    Nothing -> pure (fromIntegral (length rows))
+    Just _ -> maybe 0 unValue . listToMaybe <$> select (from (table @Book) >> pure countRows)
+  pure Page{items = map toJson rows, total}
+
+findBook :: Int64 -> DB (Maybe BookJson)
+findBook key = do
+  rows <- select $ do
+    columns@(self, _) <- joined
+    where_ (self ^. BookId ==. val (toSqlKey key))
+    pure columns
+  pure (toJson <$> listToMaybe rows)
+
+-- | Stores a new row. Returns the id.
+insertBook :: Book -> BookJson -> DB Int64
+insertBook row _ = do
+  key <- insert row
+  pure (fromSqlKey key)
+
+-- | Replaces every column of an existing row.
+replaceBook :: Int64 -> Book -> BookJson -> DB ()
+replaceBook key row _ = replace (toSqlKey key) row
+
+-- | Deleting an id that does not exist is not an error.
+deleteBook :: Int64 -> DB ()
+deleteBook key = deleteKey (toSqlKey key :: BookId)
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Web/Rest/Author.hs": {
+    "contents": "-- | The REST resource of Author.
+module App.Web.Rest.Author
+  ( AuthorApi
+  , authorServer
+  ) where
+
+import App.Domain.Author (AuthorJson (..), mergeAuthor, toAuthor)
+import App.Info (alertPrefix)
+import App.Repository.Author (deleteAuthor, findAllAuthors, findAuthor, insertAuthor, replaceAuthor)
+import Data.Int (Int64)
+import JHipster.Auth (Protected, guarded)
+import JHipster.Env (AppM, runDb)
+import JHipster.Pagination (Page (..))
+import JHipster.Rest (Alerted, Created, MergePatchJSON, Resource (..), createEntity, deleteEntity, getEntity, patchEntity, updateEntity)
+import Servant
+
+type AuthorApi = "authors" :> Protected :> AuthorRoutes
+
+type AuthorRoutes =
+  ReqBody '[JSON] AuthorJson :> Verb 'POST 201 '[JSON] (Created AuthorJson)
+    :<|> Capture "id" Int64 :> ReqBody '[JSON] AuthorJson :> Put '[JSON] (Alerted AuthorJson)
+    :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] AuthorJson :> Patch '[JSON] (Alerted AuthorJson)
+    :<|> Get '[JSON] [AuthorJson]
+    :<|> Capture "id" Int64 :> Get '[JSON] AuthorJson
+    :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+
+authorServer :: ServerT AuthorApi AppM
+authorServer auth =
+  guarded (Proxy @AuthorRoutes) auth $
+    createEntity resource
+      :<|> updateEntity resource
+      :<|> patchEntity resource
+      :<|> list
+      :<|> getEntity resource
+      :<|> deleteEntity resource
+
+resource :: Resource AuthorJson
+resource =
+  Resource
+    { name = "author"
+    , alertKey = alertPrefix <> ".author"
+    , path = "/api/authors"
+    , getId = (.id)
+    , find = findAuthor
+    , create = \\body -> (\`insertAuthor\` body) <$> toAuthor body
+    , replace = \\key body -> (\\row -> replaceAuthor key row body) <$> toAuthor body
+    , merge = mergeAuthor
+    , remove = deleteAuthor
+    }
+
+list :: AppM [AuthorJson]
+list = (.items) <$> runDb (findAllAuthors [] Nothing True)
+",
+    "stateCleared": "modified",
+  },
+  "server/src/App/Web/Rest/Book.hs": {
+    "contents": "-- | The REST resource of Book.
+module App.Web.Rest.Book
+  ( BookApi
+  , bookServer
+  ) where
+
+import App.Domain.Book (BookJson (..), mergeBook, toBook)
+import App.Info (alertPrefix)
+import App.Repository.Book (bookSortColumn, deleteBook, findAllBooks, findBook, insertBook, replaceBook)
+import Data.Int (Int64)
+import Data.Text (Text)
+import JHipster.Auth (Protected, guarded)
+import JHipster.Env (AppM, failWith, runDb)
+import JHipster.Pagination (PageParam, Paged, SizeParam, SortParams, pageRequest, paged, parseSort, resolveSort)
+import JHipster.Rest (Alerted, Created, MergePatchJSON, Resource (..), createEntity, deleteEntity, getEntity, patchEntity, updateEntity)
+import Servant
+
+type BookApi = "books" :> Protected :> BookRoutes
+
+type BookRoutes =
+  ReqBody '[JSON] BookJson :> Verb 'POST 201 '[JSON] (Created BookJson)
+    :<|> Capture "id" Int64 :> ReqBody '[JSON] BookJson :> Put '[JSON] (Alerted BookJson)
+    :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] BookJson :> Patch '[JSON] (Alerted BookJson)
+    :<|> PageParam :> SizeParam :> SortParams :> Get '[JSON] (Paged [BookJson])
+    :<|> Capture "id" Int64 :> Get '[JSON] BookJson
+    :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+
+bookServer :: ServerT BookApi AppM
+bookServer auth =
+  guarded (Proxy @BookRoutes) auth $
+    createEntity resource
+      :<|> updateEntity resource
+      :<|> patchEntity resource
+      :<|> list
+      :<|> getEntity resource
+      :<|> deleteEntity resource
+
+resource :: Resource BookJson
+resource =
+  Resource
+    { name = "book"
+    , alertKey = alertPrefix <> ".book"
+    , path = "/api/books"
+    , getId = (.id)
+    , find = findBook
+    , create = \\body -> (\`insertBook\` body) <$> toBook body
+    , replace = \\key body -> (\\row -> replaceBook key row body) <$> toBook body
+    , merge = mergeBook
+    , remove = deleteBook
+    }
+
+list :: Maybe Text -> Maybe Text -> [Text] -> AppM (Paged [BookJson])
+list rawPage rawSize rawSort = do
+  ordering <- either failWith pure (resolveSort "book" bookSortColumn (parseSort rawSort))
+  let request = pageRequest rawPage rawSize
+  page <- runDb (findAllBooks ordering (Just request) True)
+  paged request page
+",
+    "stateCleared": "modified",
+  },
+  "server/test/App/Web/Rest/AuthorSpec.hs": {
+    "contents": "module App.Web.Rest.AuthorSpec
+  ( createAuthor
+  , spec
+  ) where
+
+import App.Info (alertPrefix)
+import Data.Aeson (object, (.=))
+import Data.Aeson.Types (Pair)
+import Data.Int (Int64)
+import Data.Text (Text)
+import Network.HTTP.Types (hAuthorization, hContentType, methodDelete, methodPost, methodPut)
+import Network.Wai.Test (SResponse (..))
+import Test.Hspec
+import Test.Hspec.Wai (WaiSession, liftIO, request, shouldRespondWith, with)
+import TestSupport
+
+path :: Text
+path = "/api/authors"
+
+-- | A valid body without relationships. The number keeps unique fields unique.
+sample :: Int -> [Pair]
+sample _ =
+  [ "name" .= ("name sample" :: Text)
+  , "born" .= ("2024-01-15" :: Text)
+  ]
+
+-- | Other values for the same fields, as an update sends them.
+changed :: Int -> [Pair]
+changed _ =
+  [ "name" .= ("changed name" :: Text)
+  , "born" .= ("2024-02-29" :: Text)
+  ]
+
+-- | The relationships a valid body needs, created on the way.
+requiredRelationships :: TestContext -> Text -> WaiSession st [Pair]
+requiredRelationships _ _ = pure []
+
+validBody :: TestContext -> Text -> WaiSession st [Pair]
+validBody ctx token = do
+  n <- liftIO (nextUnique ctx)
+  (sample n <>) <$> requiredRelationships ctx token
+
+-- | Creates a valid Author and returns its id. Specs of entities that
+-- require a Author use it too.
+createAuthor :: TestContext -> Text -> WaiSession st Int64
+createAuthor ctx token = do
+  body <- validBody ctx token
+  createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+
+spec :: TestContext -> Spec
+spec ctx = with (pure ctx.app) $ describe "/api/authors" $ do
+  it "requires a token" $ do
+    get' (encodePath path) Nothing \`shouldRespondWith\` 401
+    send methodPost (encodePath path) Nothing (Just (object (sample 0))) \`shouldRespondWith\` 401
+
+  it "creates an entity and returns it with Location and alert headers" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object body))
+    let key = createdId response
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 201
+      headerOf "Location" response \`shouldBe\` Just (path <> "/" <> showId key)
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".author.created")
+      headerOf ("X-" <> alertPrefix <> "-params") response \`shouldBe\` Just (showId key)
+    stored <- get' (entityPath path key) (Just token)
+    liftIO $ do
+      simpleStatus stored \`shouldBe\` toEnum 200
+      stored \`shouldContainPairs\` body
+
+  it "rejects a new entity that already has an id" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object (("id" .= (1 :: Int)) : body)))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.idexists"
+
+  it "reports every missing required property" $ do
+    token <- userToken
+    response <- send methodPost (encodePath path) (Just token) (Just (object []))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.validation"
+      filter (not . (\`hasFieldError\` response)) ["name"] \`shouldBe\` []
+
+  it "reports values that break a validation rule" $ do
+    token <- userToken
+    body <- validBody ctx token
+    let broken = ["name" .= ("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" :: Text)]
+    response <- send methodPost (encodePath path) (Just token) (Just (object (broken \`overriding\` body)))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.validation"
+      filter (not . (\`hasFieldError\` response)) ["name"] \`shouldBe\` []
+
+  it "answers 404 for an id that does not exist and 400 for one that is not a number" $ do
+    token <- userToken
+    response <- get' (entityPath path 999999999) (Just token)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 404
+      messageOf response \`shouldBe\` Just "error.http.404"
+    get' (encodePath (path <> "/abc")) (Just token) \`shouldRespondWith\` 400
+
+  it "answers 400 for a body that is not JSON and 415 for another content type" $ do
+    token <- userToken
+    let authorization = (hAuthorization, "Bearer " <> encodePath token)
+    request methodPost (encodePath path) [authorization, (hContentType, "application/json")] "{" \`shouldRespondWith\` 400
+    unsupported <- request methodPost (encodePath path) [authorization, (hContentType, "text/plain")] "name=x"
+    liftIO $ do
+      simpleStatus unsupported \`shouldBe\` toEnum 415
+      messageOf unsupported \`shouldBe\` Just "error.http.415"
+
+  it "replaces an entity with PUT" $ do
+    token <- userToken
+    key <- createAuthor ctx token
+    n <- liftIO (nextUnique ctx)
+    relationships <- requiredRelationships ctx token
+    let body = ("id" .= key) : changed n <> relationships
+    response <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".author.updated")
+      response \`shouldContainPairs\` body
+
+  it "checks the id of a PUT body against the path" $ do
+    token <- userToken
+    key <- createAuthor ctx token
+    body <- validBody ctx token
+    withoutId <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    otherId <- send methodPut (entityPath path key) (Just token) (Just (object (("id" .= (key + 1)) : body)))
+    unknown <- send methodPut (entityPath path 999999999) (Just token) (Just (object (("id" .= (999999999 :: Int)) : body)))
+    liftIO (map messageOf [withoutId, otherId, unknown] \`shouldBe\` map Just ["error.idnull", "error.idinvalid", "error.idnotfound"])
+
+  it "changes only the properties a PATCH sends" $ do
+    token <- userToken
+    body <- validBody ctx token
+    key <- createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+    let patch = ["id" .= key, "name" .= ("changed name" :: Text)]
+    response <- sendMergePatch (entityPath path key) token (object patch)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      response \`shouldContainPairs\` patch
+      response \`shouldContainPairs\` ["born" .= ("2024-01-15" :: Text)]
+
+  it "answers error.idnotfound when patching an id that does not exist" $ do
+    token <- userToken
+    response <- sendMergePatch (entityPath path 999999999) token (object ["id" .= (999999999 :: Int)])
+    liftIO (messageOf response \`shouldBe\` Just "error.idnotfound")
+
+  it "lists every entity without pagination headers" $ do
+    token <- userToken
+    key <- createAuthor ctx token
+    response <- get' (encodePath path) (Just token)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      headerOf "X-Total-Count" response \`shouldBe\` Nothing
+      map idOf (arrayOf response) \`shouldContain\` [Just key]
+
+  it "deletes an entity, also when it is already gone" $ do
+    token <- userToken
+    key <- createAuthor ctx token
+    response <- send methodDelete (entityPath path key) (Just token) Nothing
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 204
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".author.deleted")
+    get' (entityPath path key) (Just token) \`shouldRespondWith\` 404
+    send methodDelete (entityPath path key) (Just token) Nothing \`shouldRespondWith\` 204
+",
+    "stateCleared": "modified",
+  },
+  "server/test/App/Web/Rest/BookSpec.hs": {
+    "contents": "module App.Web.Rest.BookSpec
+  ( createBook
+  , spec
+  ) where
+
+import App.Info (alertPrefix)
+import App.Web.Rest.AuthorSpec (createAuthor)
+import Data.Aeson (object, (.=))
+import Data.Aeson.Types (Pair)
+import Data.Int (Int64)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Network.HTTP.Types (hAuthorization, hContentType, methodDelete, methodPost, methodPut)
+import Network.Wai.Test (SResponse (..))
+import Test.Hspec
+import Test.Hspec.Wai (WaiSession, liftIO, request, shouldRespondWith, with)
+import TestSupport
+
+path :: Text
+path = "/api/books"
+
+-- | A valid body without relationships. The number keeps unique fields unique.
+sample :: Int -> [Pair]
+sample n =
+  [ "title" .= T.take 255 ("u" <> T.pack (show n) <> "-title")
+  , "genre" .= ("NOVEL" :: Text)
+  , "price" .= (1.5 :: Double)
+  , "cover" .= ("YWFhYWE=" :: Text)
+  , "coverContentType" .= ("application/octet-stream" :: Text)
+  ]
+
+-- | Other values for the same fields, as an update sends them.
+changed :: Int -> [Pair]
+changed n =
+  [ "title" .= T.take 255 ("u" <> T.pack (show n) <> "-title")
+  , "genre" .= ("POETRY" :: Text)
+  , "price" .= (2.5 :: Double)
+  , "cover" .= ("YWFhYWFh" :: Text)
+  , "coverContentType" .= ("text/plain" :: Text)
+  ]
+
+-- | The relationships a valid body needs, created on the way.
+requiredRelationships :: TestContext -> Text -> WaiSession st [Pair]
+requiredRelationships ctx token = do
+  authorId <- createAuthor ctx token
+  pure ["author" .= object ["id" .= authorId]]
+
+validBody :: TestContext -> Text -> WaiSession st [Pair]
+validBody ctx token = do
+  n <- liftIO (nextUnique ctx)
+  (sample n <>) <$> requiredRelationships ctx token
+
+-- | Creates a valid Book and returns its id. Specs of entities that
+-- require a Book use it too.
+createBook :: TestContext -> Text -> WaiSession st Int64
+createBook ctx token = do
+  body <- validBody ctx token
+  createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+
+spec :: TestContext -> Spec
+spec ctx = with (pure ctx.app) $ describe "/api/books" $ do
+  it "requires a token" $ do
+    get' (encodePath path) Nothing \`shouldRespondWith\` 401
+    send methodPost (encodePath path) Nothing (Just (object (sample 0))) \`shouldRespondWith\` 401
+
+  it "creates an entity and returns it with Location and alert headers" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object body))
+    let key = createdId response
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 201
+      headerOf "Location" response \`shouldBe\` Just (path <> "/" <> showId key)
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".book.created")
+      headerOf ("X-" <> alertPrefix <> "-params") response \`shouldBe\` Just (showId key)
+    stored <- get' (entityPath path key) (Just token)
+    liftIO $ do
+      simpleStatus stored \`shouldBe\` toEnum 200
+      stored \`shouldContainPairs\` body
+
+  it "rejects a new entity that already has an id" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object (("id" .= (1 :: Int)) : body)))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.idexists"
+
+  it "reports every missing required property" $ do
+    token <- userToken
+    response <- send methodPost (encodePath path) (Just token) (Just (object []))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.validation"
+      filter (not . (\`hasFieldError\` response)) ["title", "author"] \`shouldBe\` []
+
+  it "reports values that break a validation rule" $ do
+    token <- userToken
+    body <- validBody ctx token
+    let broken = ["price" .= (-0.5 :: Double)]
+    response <- send methodPost (encodePath path) (Just token) (Just (object (broken \`overriding\` body)))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 400
+      messageOf response \`shouldBe\` Just "error.validation"
+      filter (not . (\`hasFieldError\` response)) ["price"] \`shouldBe\` []
+
+  it "answers 404 for an id that does not exist and 400 for one that is not a number" $ do
+    token <- userToken
+    response <- get' (entityPath path 999999999) (Just token)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 404
+      messageOf response \`shouldBe\` Just "error.http.404"
+    get' (encodePath (path <> "/abc")) (Just token) \`shouldRespondWith\` 400
+
+  it "answers 400 for a body that is not JSON and 415 for another content type" $ do
+    token <- userToken
+    let authorization = (hAuthorization, "Bearer " <> encodePath token)
+    request methodPost (encodePath path) [authorization, (hContentType, "application/json")] "{" \`shouldRespondWith\` 400
+    unsupported <- request methodPost (encodePath path) [authorization, (hContentType, "text/plain")] "name=x"
+    liftIO $ do
+      simpleStatus unsupported \`shouldBe\` toEnum 415
+      messageOf unsupported \`shouldBe\` Just "error.http.415"
+
+  it "replaces an entity with PUT" $ do
+    token <- userToken
+    key <- createBook ctx token
+    n <- liftIO (nextUnique ctx)
+    relationships <- requiredRelationships ctx token
+    let body = ("id" .= key) : changed n <> relationships
+    response <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".book.updated")
+      response \`shouldContainPairs\` body
+
+  it "checks the id of a PUT body against the path" $ do
+    token <- userToken
+    key <- createBook ctx token
+    body <- validBody ctx token
+    withoutId <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    otherId <- send methodPut (entityPath path key) (Just token) (Just (object (("id" .= (key + 1)) : body)))
+    unknown <- send methodPut (entityPath path 999999999) (Just token) (Just (object (("id" .= (999999999 :: Int)) : body)))
+    liftIO (map messageOf [withoutId, otherId, unknown] \`shouldBe\` map Just ["error.idnull", "error.idinvalid", "error.idnotfound"])
+
+  it "changes only the properties a PATCH sends" $ do
+    token <- userToken
+    body <- validBody ctx token
+    key <- createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+    let patch = ["id" .= key, "genre" .= ("POETRY" :: Text)]
+    response <- sendMergePatch (entityPath path key) token (object patch)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      response \`shouldContainPairs\` patch
+      response \`shouldContainPairs\` ["price" .= (1.5 :: Double)]
+
+  it "answers error.idnotfound when patching an id that does not exist" $ do
+    token <- userToken
+    response <- sendMergePatch (entityPath path 999999999) token (object ["id" .= (999999999 :: Int)])
+    liftIO (messageOf response \`shouldBe\` Just "error.idnotfound")
+
+  it "lists pages with X-Total-Count and Link, newest first when sorted by id descending" $ do
+    token <- userToken
+    _ <- createBook ctx token
+    newest <- createBook ctx token
+    response <- get' (encodePath (path <> "?page=0&size=1&sort=id,desc")) (Just token)
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 200
+      fmap (>= (2 :: Int)) (headerOf "X-Total-Count" response >>= readInt) \`shouldBe\` Just True
+      headerOf "Link" response \`shouldSatisfy\` maybe False (T.isInfixOf "rel=\\"next\\"")
+      map idOf (arrayOf response) \`shouldBe\` [Just newest]
+
+  it "answers 400 for a sort property the entity does not have" $ do
+    token <- userToken
+    get' (encodePath (path <> "?sort=doesNotExist,asc")) (Just token) \`shouldRespondWith\` 400
+
+  it "deletes an entity, also when it is already gone" $ do
+    token <- userToken
+    key <- createBook ctx token
+    response <- send methodDelete (entityPath path key) (Just token) Nothing
+    liftIO $ do
+      simpleStatus response \`shouldBe\` toEnum 204
+      headerOf ("X-" <> alertPrefix <> "-alert") response \`shouldBe\` Just (alertPrefix <> ".book.deleted")
+    get' (entityPath path key) (Just token) \`shouldRespondWith\` 404
+    send methodDelete (entityPath path key) (Just token) Nothing \`shouldRespondWith\` 204
+",
+    "stateCleared": "modified",
+  },
+}
+`;

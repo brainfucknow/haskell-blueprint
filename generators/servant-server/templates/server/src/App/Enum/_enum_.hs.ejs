@@ -1,0 +1,15 @@
+-- | The JDL enum <%- enumType %>.
+module App.Enum.<%- enumType %>
+  ( <%- enumType %> (..)
+  ) where
+
+import Data.Aeson (FromJSON, ToJSON)
+import Database.Persist.Sql (PersistField, PersistFieldSql)
+import JHipster.Enum (JdlEnum (..))
+
+data <%- enumType %>
+<%_ enumValues.forEach((value, index) => { _%>
+  <%- index === 0 ? '=' : '|' %> <%- value %>
+<%_ }) _%>
+  deriving stock (Bounded, Enum, Eq, Show)
+  deriving (FromJSON, ToJSON, PersistField, PersistFieldSql) via (JdlEnum <%- enumType %>)

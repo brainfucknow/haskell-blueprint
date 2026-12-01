@@ -1,0 +1,45 @@
+<%_ const fn = hs.functions; _%>
+-- | Business logic of <%- hs.type %>. The REST resource goes through this
+-- module instead of the repository, so rules that span queries have a home.
+module App.Service.<%- hs.type %>
+  ( delete
+  , findAll
+  , findOne
+  , partialUpdate
+  , save
+  , sortColumn
+  , update
+  ) where
+
+import App.Domain.<%- hs.type %> (<%- hs.json %>, <%- fn.merge %>, <%- fn.toRow %>)
+import App.Repository.<%- hs.type %>
+import Data.Int (Int64)
+import Data.Text (Text)
+import Database.Esqueleto.Experimental (OrderBy, SqlExpr)
+import JHipster.Env (DB)
+import JHipster.Pagination (Direction, Page, PageRequest)
+import JHipster.Validation (Validation)
+
+-- | Validates and stores a new <%- hs.type %>. Returns the id.
+save :: <%- hs.json %> -> Validation (DB Int64)
+save body = (`<%- fn.insert %>` body) <$> <%- fn.toRow %> body
+
+-- | Validates and replaces an existing <%- hs.type %>.
+update :: Int64 -> <%- hs.json %> -> Validation (DB ())
+update key body = (\row -> <%- fn.replace %> key row body) <$> <%- fn.toRow %> body
+
+-- | Applies a merge patch to the stored value.
+partialUpdate :: <%- hs.json %> -> <%- hs.json %> -> <%- hs.json %>
+partialUpdate = <%- fn.merge %>
+
+findAll :: [Columns -> SqlExpr OrderBy] -> Maybe PageRequest -> Bool -> DB (Page <%- hs.json %>)
+findAll = <%- fn.findAll %>
+
+findOne :: Int64 -> DB (Maybe <%- hs.json %>)
+findOne = <%- fn.find %>
+
+delete :: Int64 -> DB ()
+delete = <%- fn.delete %>
+
+sortColumn :: Text -> Maybe (Direction -> Columns -> SqlExpr OrderBy)
+sortColumn = <%- fn.sortColumn %>

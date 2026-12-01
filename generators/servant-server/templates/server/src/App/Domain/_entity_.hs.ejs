@@ -1,0 +1,136 @@
+<%_
+const imports = [];
+const columns = [...hs.fields, ...hs.toOne];
+const members = [...hs.fields, ...hs.toOne, ...hs.toMany];
+const add = line => imports.push(line);
+const hasRelationships = hs.toOne.length + hs.toMany.length > 0;
+const wrappers = [...new Set(hs.fields.filter(f => f.wrapper).flatMap(f => [`${f.wrapper.type} (..)`, f.wrapper.unwrap]))];
+const jhTypes = [...wrappers, ...(hs.hsTypes.has('Duration') ? ['Duration'] : []), 'Ref', ...(hs.toOne.length > 0 ? ['refKey'] : []), 'refWith'];
+for (const e of hs.enums) add(`import App.Enum.${e.type} (${e.type})`);
+add(`import App.Model (${hs.type} (..))`);
+if (members.length > 0) add('import Control.Applicative ((<|>))');
+add(`import Data.Aeson (${importNames(['FromJSON (..)', 'ToJSON (..)', ...(hs.inverse.length > 0 ? ['Value (..)'] : []), 'object', 'withObject', '(.:?)', '(.=)'])})`);
+add('import Data.Aeson.Types (Pair)');
+if (hs.hsTypes.has('ByteString')) add('import Data.ByteString (ByteString)');
+add(`import Data.Int (${hs.hsTypes.has('Int32') ? 'Int32, ' : ''}Int64)`);
+if (hs.hsTypes.has('Scientific')) add('import Data.Scientific (Scientific)');
+if (hs.hsTypes.has('Text')) add('import Data.Text (Text)');
+const timeTypes = ['Day', 'TimeOfDay', 'UTCTime'].filter(t => hs.hsTypes.has(t));
+if (timeTypes.length > 0) add(`import Data.Time (${timeTypes.join(', ')})`);
+if (hs.hsTypes.has('UUID')) add('import Data.UUID (UUID)');
+add('import Database.Persist.Sql (Entity (..), fromSqlKey)');
+add(`import JHipster.Types (${importNames(jhTypes)})`);
+const rules = [...new Set(hs.fields.flatMap(f => f.rules.map(rule => rule.split(' ')[0])))];
+const usesRequired = hs.fields.some(f => f.required) || hs.toOne.some(r => r.required);
+const usesCheck = hs.fields.some(f => !f.required) || hs.toOne.some(r => !r.required);
+const validationNames = ['Validation', ...rules, ...(usesCheck ? ['check'] : []), ...(usesRequired ? ['required'] : [])];
+add(`import JHipster.Validation (${importNames(validationNames)})`);
+const readField = f => (f.wrapper ? `(fmap ${f.wrapper.unwrap} <$> o .:? "${f.jsonName}")` : `o .:? "${f.jsonName}"`);
+const writeField = f => (f.wrapper ? `fmap ${f.wrapper.type} x.${f.name}` : `x.${f.name}`);
+const ruleList = f => `[${f.rules.join(', ')}]`;
+_%>
+-- | <%- hs.type %> as it travels over HTTP, with its validation rules.
+module App.Domain.<%- hs.type %>
+  ( <%- hs.json %> (..)
+  , <%- hs.functions.fromRow %>
+  , <%- hs.functions.merge %>
+  , <%- hs.functions.pairs %>
+  , <%- hs.functions.ref %>
+  , <%- hs.functions.toRow %>
+  ) where
+
+<%- imports.join('\n') %>
+
+-- | Every property is optional on the wire. '<%- hs.functions.toRow %>' decides what is required.
+data <%- hs.json %> = <%- hs.json %>
+  { id :: Maybe Int64
+<%_ for (const f of hs.fields) { _%>
+  , <%- f.name %> :: Maybe <%- f.hsType %>
+<%_ } _%>
+<%_ for (const r of hs.toOne) { _%>
+  , <%- r.name %> :: Maybe Ref
+<%_ } _%>
+<%_ for (const r of hs.toMany) { _%>
+  , <%- r.name %> :: Maybe [Ref]
+<%_ } _%>
+  }
+  deriving (Eq, Show)
+
+instance FromJSON <%- hs.json %> where
+  parseJSON = withObject "<%- hs.type %>" $ \o ->
+    <%- hs.json %>
+      <$> o .:? "id"
+<%_ for (const f of hs.fields) { _%>
+      <*> <%- readField(f) %>
+<%_ } _%>
+<%_ for (const r of [...hs.toOne, ...hs.toMany]) { _%>
+      <*> o .:? "<%- r.jsonName %>"
+<%_ } _%>
+
+instance ToJSON <%- hs.json %> where
+<%_ const relationshipPairs = [...[...hs.toOne, ...hs.toMany].map(r => `"${r.jsonName}" .= x.${r.name}`), ...hs.inverse.map(r => `"${r.jsonName}" .= Null`)]; _%>
+<%_ if (relationshipPairs.length === 0) { _%>
+  toJSON = object . <%- hs.functions.pairs %>
+<%_ } else { _%>
+  toJSON x =
+    object
+      ( <%- hs.functions.pairs %> x
+<%_ relationshipPairs.forEach((pair, index) => { _%>
+          <%- index === 0 ? '<> [' : '   ,' %> <%- pair %>
+<%_ }) _%>
+             ]
+      )
+<%_ } _%>
+
+-- | The fields without the relationships, as other entities nest them.
+<%- hs.functions.pairs %> :: <%- hs.json %> -> [Pair]
+<%- hs.functions.pairs %> x =
+  [ "id" .= x.id
+<%_ for (const f of hs.fields) { _%>
+  , "<%- f.jsonName %>" .= <%- writeField(f) %>
+<%_ } _%>
+  ]
+
+-- | A stored row. Relationships are left unset, the repository fills them.
+<%- hs.functions.fromRow %> :: Entity <%- hs.type %> -> <%- hs.json %>
+<%- hs.functions.fromRow %> (Entity key <%- hs.fields.length > 0 ? 'row' : '_' %>) =
+  <%- hs.json %>
+    { id = Just (fromSqlKey key)
+<%_ for (const f of hs.fields) { _%>
+    , <%- f.name %> = <%- f.required ? `Just row.${f.rowField}` : `row.${f.rowField}` %>
+<%_ } _%>
+<%_ for (const r of [...hs.toOne, ...hs.toMany]) { _%>
+    , <%- r.name %> = Nothing
+<%_ } _%>
+    }
+
+-- | A row nested in another entity: the id and the fields.
+<%- hs.functions.ref %> :: Entity <%- hs.type %> -> Ref
+<%- hs.functions.ref %> row = refWith (fromSqlKey (entityKey row)) (<%- hs.functions.pairs %> (<%- hs.functions.fromRow %> row))
+
+-- | Checks every validation rule and builds the row to store.
+<%- hs.functions.toRow %> :: <%- hs.json %> -> Validation <%- hs.type %>
+<%_ if (columns.length === 0) { _%>
+<%- hs.functions.toRow %> _ = pure <%- hs.type %>
+<%_ } else { _%>
+<%- hs.functions.toRow %> x =
+  <%- hs.type %>
+<%_ columns.forEach((c, index) => {
+  const op = index === 0 ? '<$>' : '<*>';
+  const fn = c.required ? 'required' : 'check';
+  const value = c.kind === 'toOne' ? `(refKey <$> x.${c.name})` : `x.${c.name}`;
+  const ruleText = c.kind === 'toOne' ? '[]' : ruleList(c);
+_%>
+    <%- op %> <%- fn %> "<%- c.jsonName %>" <%- ruleText %> <%- value %>
+<%_ }) _%>
+<%_ } _%>
+
+-- | A merge patch: properties set in the patch win, the others keep their value.
+<%- hs.functions.merge %> :: <%- hs.json %> -> <%- hs.json %> -> <%- hs.json %>
+<%- hs.functions.merge %> existing <%- members.length > 0 ? 'patch' : '_' %> =
+  <%- hs.json %>
+    { id = existing.id
+<%_ for (const m of members) { _%>
+    , <%- m.name %> = patch.<%- m.name %> <|> existing.<%- m.name %>
+<%_ } _%>
+    }

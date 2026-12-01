@@ -1,0 +1,270 @@
+<%_
+const path = `/api/${hs.apiPath}`;
+const lit = value => {
+  if (typeof value === 'string') return `(${JSON.stringify(value).replaceAll('\\u', '\\x')} :: Text)`;
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (Number.isInteger(value)) return `(${value} :: Int)`;
+  return `(${value} :: Double)`;
+};
+const uniqueLit = f => {
+  if (f.kind === 'String' || f.kind === 'TextBlob') {
+    const max = Number(f.source?.fieldValidateRulesMaxlength ?? 255);
+    return `T.take ${max} ("u" <> T.pack (show n) <> "-${f.jsonName}")`;
+  }
+  if (f.kind === 'UUID') return `("00000000-0000-0000-0000-" <> T.justifyRight 12 '0' (T.pack (show n)))`;
+  if (['Integer', 'Long', 'BigDecimal', 'Float', 'Double'].includes(f.kind)) return `(${Number(f.source?.fieldValidateRulesMin ?? 0)} + n)`;
+  return undefined;
+};
+const pairsFor = updated =>
+  hs.fields
+    .map(f => {
+      const pattern = f.source?.fieldValidateRules?.includes('pattern');
+      const unique = f.unique && !pattern ? uniqueLit(f) : undefined;
+      const value = unique ?? (sample(f, updated && !pattern) === undefined ? undefined : lit(sample(f, updated && !pattern)));
+      return value === undefined ? undefined : { f, text: `"${f.jsonName}" .= ${value}`, usesN: Boolean(unique) };
+    })
+    .filter(Boolean);
+const created = pairsFor(false);
+const changed = pairsFor(true);
+const usesN = created.some(p => p.usesN);
+const requiredFields = hs.fields.filter(f => f.required && !f.contentTypeOf);
+const requiredRelationships = hs.toOne.filter(r => r.required);
+const invalid = hs.fields
+  .map(f => {
+    const s = f.source ?? {};
+    if (f.kind === 'String' && s.fieldValidateRulesMaxlength !== undefined) return { f, value: lit('x'.repeat(Number(s.fieldValidateRulesMaxlength) + 1)) };
+    if (f.kind === 'String' && Number(s.fieldValidateRulesMinlength ?? 0) > 0) return { f, value: lit('') };
+    if (['Integer', 'Long'].includes(f.kind) && s.fieldValidateRulesMin !== undefined) return { f, value: lit(Number(s.fieldValidateRulesMin) - 1) };
+    if (['Integer', 'Long'].includes(f.kind) && s.fieldValidateRulesMax !== undefined) return { f, value: lit(Number(s.fieldValidateRulesMax) + 1) };
+    if (['BigDecimal', 'Float', 'Double'].includes(f.kind) && s.fieldValidateRulesMin !== undefined) return { f, value: lit(Number(s.fieldValidateRulesMin) - 0.5) };
+    if (['BigDecimal', 'Float', 'Double'].includes(f.kind) && s.fieldValidateRulesMax !== undefined) return { f, value: lit(Number(s.fieldValidateRulesMax) + 0.5) };
+    return undefined;
+  })
+  .filter(Boolean);
+const patchable = changed.find(p => !p.usesN && !p.f.contentTypeOf && p.f.kind !== 'Blob' && !p.f.source?.fieldValidateRules?.includes('pattern') && p.text !== created.find(c => c.f === p.f)?.text);
+const kept = created.find(p => !p.usesN && p.f !== patchable?.f && !p.f.contentTypeOf);
+const otherSpecs = [...new Set(requiredRelationships.filter(r => !r.other.isUser && r.other.type !== hs.type).map(r => r.other.type))].sort();
+const needsText = [...created, ...changed].some(p => p.text.includes(':: Text') || p.text.includes('T.')) || invalid.some(i => i.value.includes(':: Text'));
+const needsT = hs.paginated || [...created, ...changed].some(p => p.text.includes('T.'));
+const anyRules = requiredFields.length + requiredRelationships.length > 0;
+const imports = ['import App.Info (alertPrefix)'];
+for (const other of otherSpecs) imports.push(`import App.Web.Rest.${other}Spec (create${other})`);
+imports.push('import Data.Aeson (object, (.=))');
+imports.push('import Data.Aeson.Types (Pair)');
+imports.push('import Data.Int (Int64)');
+imports.push('import Data.Text (Text)');
+if (needsT) imports.push('import Data.Text qualified as T');
+imports.push('import Network.HTTP.Types (hAuthorization, hContentType, methodDelete, methodPost, methodPut)');
+imports.push('import Network.Wai.Test (SResponse (..))');
+imports.push('import Test.Hspec');
+imports.push('import Test.Hspec.Wai (WaiSession, liftIO, request, shouldRespondWith, with)');
+imports.push('import TestSupport');
+_%>
+module App.Web.Rest.<%- hs.type %>Spec
+  ( create<%- hs.type %>
+  , spec
+  ) where
+
+<%- imports.join('\n') %>
+
+path :: Text
+path = "<%- path %>"
+
+-- | A valid body without relationships. The number keeps unique fields unique.
+sample :: Int -> [Pair]
+sample <%- usesN ? 'n' : '_' %> =
+<%_ if (created.length === 0) { _%>
+  []
+<%_ } _%>
+<%_ created.forEach((p, index) => { _%>
+  <%- index === 0 ? '[' : ',' %> <%- p.text %>
+<%_ }) _%>
+<%_ if (created.length > 0) { _%>
+  ]
+<%_ } _%>
+
+-- | Other values for the same fields, as an update sends them.
+changed :: Int -> [Pair]
+changed <%- changed.some(p => p.usesN) ? 'n' : '_' %> =
+<%_ if (changed.length === 0) { _%>
+  []
+<%_ } _%>
+<%_ changed.forEach((p, index) => { _%>
+  <%- index === 0 ? '[' : ',' %> <%- p.text %>
+<%_ }) _%>
+<%_ if (changed.length > 0) { _%>
+  ]
+<%_ } _%>
+
+-- | The relationships a valid body needs, created on the way.
+requiredRelationships :: TestContext -> Text -> WaiSession st [Pair]
+<%_ if (requiredRelationships.length === 0) { _%>
+requiredRelationships _ _ = pure []
+<%_ } else { _%>
+requiredRelationships <%- requiredRelationships.some(r => !r.other.isUser) ? 'ctx token' : '_ _' %> = do
+<%_ for (const r of requiredRelationships) { _%>
+<%_ if (r.other.isUser) { _%>
+  let <%- r.name %>Id = 1 :: Int64
+<%_ } else { _%>
+  <%- r.name %>Id <- create<%- r.other.type %> ctx token
+<%_ } _%>
+<%_ } _%>
+  pure [<%- requiredRelationships.map(r => `"${r.jsonName}" .= object ["id" .= ${r.name}Id]`).join(', ') %>]
+<%_ } _%>
+
+validBody :: TestContext -> Text -> WaiSession st [Pair]
+validBody ctx token = do
+  n <- liftIO (nextUnique ctx)
+  (sample n <>) <$> requiredRelationships ctx token
+
+-- | Creates a valid <%- hs.type %> and returns its id. Specs of entities that
+-- require a <%- hs.type %> use it too.
+create<%- hs.type %> :: TestContext -> Text -> WaiSession st Int64
+create<%- hs.type %> ctx token = do
+  body <- validBody ctx token
+  createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+
+spec :: TestContext -> Spec
+spec ctx = with (pure ctx.app) $ describe "<%- path %>" $ do
+  it "requires a token" $ do
+    get' (encodePath path) Nothing `shouldRespondWith` 401
+    send methodPost (encodePath path) Nothing (Just (object (sample 0))) `shouldRespondWith` 401
+
+  it "creates an entity and returns it with Location and alert headers" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object body))
+    let key = createdId response
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 201
+      headerOf "Location" response `shouldBe` Just (path <> "/" <> showId key)
+      headerOf ("X-" <> alertPrefix <> "-alert") response `shouldBe` Just (alertPrefix <> ".<%- hs.alertKey %>.created")
+      headerOf ("X-" <> alertPrefix <> "-params") response `shouldBe` Just (showId key)
+    stored <- get' (entityPath path key) (Just token)
+    liftIO $ do
+      simpleStatus stored `shouldBe` toEnum 200
+      stored `shouldContainPairs` body
+
+  it "rejects a new entity that already has an id" $ do
+    token <- userToken
+    body <- validBody ctx token
+    response <- send methodPost (encodePath path) (Just token) (Just (object (("id" .= (1 :: Int)) : body)))
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 400
+      messageOf response `shouldBe` Just "error.idexists"
+<%_ if (anyRules) { _%>
+
+  it "reports every missing required property" $ do
+    token <- userToken
+    response <- send methodPost (encodePath path) (Just token) (Just (object []))
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 400
+      messageOf response `shouldBe` Just "error.validation"
+      filter (not . (`hasFieldError` response)) [<%- [...requiredFields, ...requiredRelationships].map(f => `"${f.jsonName}"`).join(', ') %>] `shouldBe` []
+<%_ } _%>
+<%_ if (invalid.length > 0) { _%>
+
+  it "reports values that break a validation rule" $ do
+    token <- userToken
+    body <- validBody ctx token
+    let broken = [<%- invalid.map(i => `"${i.f.jsonName}" .= ${i.value}`).join(', ') %>]
+    response <- send methodPost (encodePath path) (Just token) (Just (object (broken `overriding` body)))
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 400
+      messageOf response `shouldBe` Just "error.validation"
+      filter (not . (`hasFieldError` response)) [<%- invalid.map(i => `"${i.f.jsonName}"`).join(', ') %>] `shouldBe` []
+<%_ } _%>
+
+  it "answers 404 for an id that does not exist and 400 for one that is not a number" $ do
+    token <- userToken
+    response <- get' (entityPath path 999999999) (Just token)
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 404
+      messageOf response `shouldBe` Just "error.http.404"
+    get' (encodePath (path <> "/abc")) (Just token) `shouldRespondWith` 400
+
+  it "answers 400 for a body that is not JSON and 415 for another content type" $ do
+    token <- userToken
+    let authorization = (hAuthorization, "Bearer " <> encodePath token)
+    request methodPost (encodePath path) [authorization, (hContentType, "application/json")] "{" `shouldRespondWith` 400
+    unsupported <- request methodPost (encodePath path) [authorization, (hContentType, "text/plain")] "name=x"
+    liftIO $ do
+      simpleStatus unsupported `shouldBe` toEnum 415
+      messageOf unsupported `shouldBe` Just "error.http.415"
+
+  it "replaces an entity with PUT" $ do
+    token <- userToken
+    key <- create<%- hs.type %> ctx token
+    n <- liftIO (nextUnique ctx)
+    relationships <- requiredRelationships ctx token
+    let body = ("id" .= key) : changed n <> relationships
+    response <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 200
+      headerOf ("X-" <> alertPrefix <> "-alert") response `shouldBe` Just (alertPrefix <> ".<%- hs.alertKey %>.updated")
+      response `shouldContainPairs` body
+
+  it "checks the id of a PUT body against the path" $ do
+    token <- userToken
+    key <- create<%- hs.type %> ctx token
+    body <- validBody ctx token
+    withoutId <- send methodPut (entityPath path key) (Just token) (Just (object body))
+    otherId <- send methodPut (entityPath path key) (Just token) (Just (object (("id" .= (key + 1)) : body)))
+    unknown <- send methodPut (entityPath path 999999999) (Just token) (Just (object (("id" .= (999999999 :: Int)) : body)))
+    liftIO (map messageOf [withoutId, otherId, unknown] `shouldBe` map Just ["error.idnull", "error.idinvalid", "error.idnotfound"])
+<%_ if (patchable) { _%>
+
+  it "changes only the properties a PATCH sends" $ do
+    token <- userToken
+    body <- validBody ctx token
+    key <- createdId <$> send methodPost (encodePath path) (Just token) (Just (object body))
+    let patch = ["id" .= key, <%- patchable.text %>]
+    response <- sendMergePatch (entityPath path key) token (object patch)
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 200
+      response `shouldContainPairs` patch
+<%_ if (kept) { _%>
+      response `shouldContainPairs` [<%- kept.text %>]
+<%_ } _%>
+<%_ } _%>
+
+  it "answers error.idnotfound when patching an id that does not exist" $ do
+    token <- userToken
+    response <- sendMergePatch (entityPath path 999999999) token (object ["id" .= (999999999 :: Int)])
+    liftIO (messageOf response `shouldBe` Just "error.idnotfound")
+
+<%_ if (hs.paginated) { _%>
+  it "lists pages with X-Total-Count and Link, newest first when sorted by id descending" $ do
+    token <- userToken
+    _ <- create<%- hs.type %> ctx token
+    newest <- create<%- hs.type %> ctx token
+    response <- get' (encodePath (path <> "?page=0&size=1&sort=id,desc")) (Just token)
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 200
+      fmap (>= (2 :: Int)) (headerOf "X-Total-Count" response >>= readInt) `shouldBe` Just True
+      headerOf "Link" response `shouldSatisfy` maybe False (T.isInfixOf "rel=\"next\"")
+      map idOf (arrayOf response) `shouldBe` [Just newest]
+
+  it "answers 400 for a sort property the entity does not have" $ do
+    token <- userToken
+    get' (encodePath (path <> "?sort=doesNotExist,asc")) (Just token) `shouldRespondWith` 400
+<%_ } else { _%>
+  it "lists every entity without pagination headers" $ do
+    token <- userToken
+    key <- create<%- hs.type %> ctx token
+    response <- get' (encodePath path) (Just token)
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 200
+      headerOf "X-Total-Count" response `shouldBe` Nothing
+      map idOf (arrayOf response) `shouldContain` [Just key]
+<%_ } _%>
+
+  it "deletes an entity, also when it is already gone" $ do
+    token <- userToken
+    key <- create<%- hs.type %> ctx token
+    response <- send methodDelete (entityPath path key) (Just token) Nothing
+    liftIO $ do
+      simpleStatus response `shouldBe` toEnum 204
+      headerOf ("X-" <> alertPrefix <> "-alert") response `shouldBe` Just (alertPrefix <> ".<%- hs.alertKey %>.deleted")
+    get' (entityPath path key) (Just token) `shouldRespondWith` 404
+    send methodDelete (entityPath path key) (Just token) Nothing `shouldRespondWith` 204

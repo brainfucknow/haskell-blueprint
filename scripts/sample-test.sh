@@ -23,7 +23,11 @@ esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_DIR="${APP_DIR:-${RUNNER_TEMP:-/tmp}/sample-$CLIENT}"
 export DATABASE_URL="${DATABASE_URL:-postgresql://refapp:refapp@localhost:5432/refapp}"
-CLI="$ROOT/cli/cli.cjs"
+JHIPSTER="$ROOT/node_modules/.bin/jhipster"
+
+# JHipster finds a blueprint by its package name, so the checkout is linked into
+# the global node_modules under the name generator-jhipster-servant.
+(cd "$ROOT" && npm link --silent > /dev/null)
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -34,13 +38,18 @@ cd "$APP_DIR"
 sed "s/clientFramework angular/clientFramework $CLIENT/" "$ROOT/samples/reference.jdl" > reference.jdl
 grep -q "clientFramework $CLIENT" reference.jdl
 git init -q
-node "$CLI" import-jdl reference.jdl --no-insight --skip-git --force
+"$JHIPSTER" --blueprints servant import-jdl reference.jdl --no-insight --skip-git --force
 git add -A
 git -c user.name=sample -c user.email=sample@localhost commit -q -m "generated"
 
 step "Regenerating to check idempotency"
-node "$CLI" import-jdl reference.jdl --no-insight --skip-git --skip-install --force
-if [ -n "$(git status --porcelain)" ]; then
+"$JHIPSTER" --blueprints servant import-jdl reference.jdl --no-insight --skip-git --skip-install --force
+# Stock JHipster 9.4.0 adds "defaultCommand": "app" to .yo-rc.json on the second
+# JDL import of any application, with or without a blueprint. That one line is
+# not counted as a change.
+CHANGES="$(git diff --unified=0 | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' | grep -vF '"defaultCommand": "app"' || true)"
+UNTRACKED="$(git ls-files --others --exclude-standard)"
+if [ -n "$CHANGES" ] || [ -n "$UNTRACKED" ]; then
   git status --short
   git --no-pager diff | head -200
   echo "regeneration changed files" >&2

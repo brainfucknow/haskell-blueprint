@@ -8,6 +8,11 @@ concurrency:
 env:
   GHC_VERSION: '9.10.3'
   CABAL_VERSION: '3.14.2.0'
+# Yeoman derives the namespace of the blueprint from the folder of its package,
+# so the checkout goes into a folder named after the package.
+defaults:
+  run:
+    working-directory: generator-jhipster-servant
 jobs:
   generator:
     name: generator tests
@@ -15,10 +20,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: generator-jhipster-servant
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: generator-jhipster-servant/package-lock.json
       - run: npm ci
       - run: npm test
 
@@ -46,12 +54,18 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://refapp:refapp@localhost:5432/refapp
+      # Cypress 16.0.0 crashes with the Chrome 158 of the runner image. Its own
+      # image carries the Chrome it was released with.
+      CYPRESS_DOCKER_IMAGE: cypress/included:16.0.0
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: generator-jhipster-servant
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: generator-jhipster-servant/package-lock.json
       - uses: haskell-actions/setup@v2
         with:
           ghc-version: ${{ env.GHC_VERSION }}
@@ -72,7 +86,7 @@ jobs:
             ~/.cabal/store
             ~/.cabal/packages
             ~/.cache/cabal/packages
-          key: cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('generators/servant-server/templates/server/cabal.project.freeze.ejs', 'generators/servant-server/templates/server/_baseName_.cabal.ejs') }}
+          key: cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('generator-jhipster-servant/generators/servant-server/templates/server/cabal.project.freeze', 'generator-jhipster-servant/generators/servant-server/templates/server/_baseName_.cabal.ejs') }}
           restore-keys: |
             cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-
       - run: npm ci
@@ -84,6 +98,6 @@ jobs:
         with:
           name: cypress-${{ matrix.client }}
           path: |
-            ${{ runner.temp }}/sample-${{ matrix.client }}/target/cypress/screenshots
+            ${{ runner.temp }}/sample-${{ matrix.client }}/tmp/cypress/screenshots
             ${{ runner.temp }}/sample-${{ matrix.client }}/server.log
           if-no-files-found: ignore

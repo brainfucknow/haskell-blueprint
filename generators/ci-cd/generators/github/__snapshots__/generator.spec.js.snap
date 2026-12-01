@@ -59,8 +59,9 @@ jobs:
         run: npm run ci:frontend:test
       - name: 'E2E: Package'
         run: npm run ci:e2e:package
+      # Electron ships with Cypress, so the browser always matches the Cypress version.
       - name: 'E2E: Run'
-        run: npm run ci:e2e:run --if-present
+        run: npx concurrently -k -s first -n application,e2e -c red,blue "npm:ci:e2e:server:start" "npm run ci:server:await && npx cypress run --e2e --browser electron"
         env:
           CYPRESS_ENABLE_RECORD: false
           CYPRESS_PROJECT_ID: \${{ secrets.CYPRESS_PROJECT_ID }}

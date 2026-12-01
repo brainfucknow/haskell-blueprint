@@ -27,7 +27,9 @@ npm link
 ```
 
 `npm link` makes the package visible to JHipster under its name,
-`generator-jhipster-servant`.
+`generator-jhipster-servant`. Keep that name for the folder of the checkout as
+well: Yeoman derives the namespace of the generators from it, and the
+generator tests need it.
 
 To build and run a generated application you also need:
 
@@ -209,6 +211,12 @@ table `rel_<entity>__<relationship>`.
 - The `Dockerfile` and `docker/app.yml` pass `docker build --check` and
   `docker compose config`, but the image was not built in the environment this
   blueprint was developed in, see `docs/plan.md`.
+- Cypress 16.0.0, the version JHipster 9.4.0 installs, crashed with Chrome 158
+  on a GitHub runner (`* is not a valid URL`, inside Cypress). The suite passes
+  with the Chrome 153 of `cypress/included:16.0.0` and with Electron. The CI of
+  this repository runs Cypress from that image, the workflow written for
+  generated applications uses Electron. `npm run e2e` keeps the stock
+  `--browser chrome`.
 - The stock React client sends `0` for an empty optional number input, so an
   optional number with `min` above 0 cannot be saved empty from that client.
 

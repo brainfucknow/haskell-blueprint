@@ -1,0 +1,125 @@
+/*
+ * Reference application for generator-jhipster-servant.
+ * Exercises every feature the blueprint supports. The same file generates
+ * the Spring Boot app whose HTTP contract is recorded in docs/api-contract.md.
+ */
+application {
+  config {
+    baseName refapp
+    applicationType monolith
+    authenticationType jwt
+    databaseType sql
+    prodDatabaseType postgresql
+    devDatabaseType postgresql
+    cacheProvider no
+    enableHibernateCache false
+    buildTool maven
+    clientFramework angular
+    nativeLanguage en
+    languages [en, sv]
+    testFrameworks [cypress]
+    serverPort 8080
+  }
+  entities *
+}
+
+enum Language {
+  ENGLISH, SWEDISH, HASKELL
+}
+
+enum TaskStatus {
+  OPEN, IN_PROGRESS, DONE
+}
+
+/** One field of every JDL type, none of them validated. */
+entity FieldSample {
+  stringField String
+  integerField Integer
+  longField Long
+  bigDecimalField BigDecimal
+  floatField Float
+  doubleField Double
+  booleanField Boolean
+  localDateField LocalDate
+  zonedDateTimeField ZonedDateTime
+  instantField Instant
+  durationField Duration
+  localTimeField LocalTime
+  uuidField UUID
+  enumField Language
+  blobField Blob
+  anyBlobField AnyBlob
+  imageBlobField ImageBlob
+  textBlobField TextBlob
+}
+
+/** One field per validation rule. */
+entity ValidatedSample {
+  requiredString String required
+  uniqueCode String required unique
+  boundedString String minlength(3) maxlength(10)
+  patternString String pattern(/^[A-Z][a-z]+$/)
+  boundedInteger Integer min(1) max(100)
+  boundedLong Long min(10) max(1000)
+  boundedDecimal BigDecimal min(0) max(999)
+  boundedFloat Float min(0) max(10)
+  boundedDouble Double required min(0) max(1)
+  requiredEnum Language required
+  requiredDate LocalDate required
+  requiredInstant Instant required
+  boundedBlob Blob minbytes(1) maxbytes(1024)
+}
+
+entity Department {
+  name String required unique maxlength(50)
+  description String
+}
+
+entity Employee {
+  firstName String required
+  lastName String required
+  email String pattern(/^[^@\s]+@[^@\s]+$/)
+  hireDate Instant
+  salary BigDecimal min(0)
+}
+
+entity Passport {
+  number String required unique
+  issuedOn LocalDate
+}
+
+entity Project {
+  title String required minlength(2)
+  language Language
+}
+
+entity Task {
+  title String required maxlength(100)
+  status TaskStatus required
+  dueDate LocalDate
+  estimate Integer min(0)
+}
+
+relationship OneToOne {
+  Employee{passport(number)} to Passport{employee}
+}
+
+relationship OneToMany {
+  Department{employee} to Employee{department(name) required}
+}
+
+relationship ManyToOne {
+  Employee{manager(lastName)} to Employee
+  Task{assignee(login)} to User with builtInEntity
+  Task{parent(title)} to Task
+}
+
+relationship ManyToMany {
+  Employee{project(title)} to Project{member(lastName)}
+}
+
+paginate Employee, Task with pagination
+paginate ValidatedSample with infinite-scroll
+/* JHipster only lets a DTO entity relate to other DTO entities or to User. */
+dto Task with mapstruct
+service Task with serviceClass

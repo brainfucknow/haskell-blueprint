@@ -1,0 +1,939 @@
+## Management
+### GET /management/health
+HTTP/1.1 200 
+Content-Type: application/json
+{"groups":["liveness","readiness"],"status":"UP"}
+### GET /management/health/liveness
+HTTP/1.1 200 
+Content-Type: application/json
+{"status":"UP"}
+### GET /management/health/readiness
+HTTP/1.1 200 
+Content-Type: application/json
+{"status":"UP"}
+### GET /management/info
+HTTP/1.1 200 
+Content-Type: application/json
+{"display-ribbon-on-profiles":"dev","git":{},"build":{"artifact":"refapp","name":"Refapp","time":"2026-12-01T06:10:58.532Z","version":"0.0.1-SNAPSHOT","group":"com.mycompany.myapp"},"activeProfiles":["dev","secret-samples","api-docs"]}
+## Anonymous access
+### GET /api/account
+HTTP/1.1 401 
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /api/authenticate
+HTTP/1.1 401 
+
+### GET /api/departments
+HTTP/1.1 401 
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /api/admin/users
+HTTP/1.1 401 
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /api/does-not-exist
+HTTP/1.1 401 
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /does-not-exist
+HTTP/1.1 200 
+Last-Modified: Tue, 01 Dec 2026 06:08:01 GMT
+Accept-Ranges: bytes
+Content-Type: text/html
+[index.html]
+## Authenticate
+### POST /api/authenticate
+>>> (application/json) {"username":"admin","password":"admin","rememberMe":true}
+HTTP/1.1 200 
+Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhZG1pbiIsImV4cCI6MTc5ODY5NzU4NSwiYXV0aCI6IlJPTEVfQURNSU4gUk9MRV9VU0VSIEZBQ1RPUl9QQVNTV09SRCIsImlhdCI6MTc5NjEwNTU4NSwidXNlcklkIjoxfQ.qlZ0IwfDZgnCCzuE32bbILleeOhnVBdGY92Dw-I3KovwdlcenAwXVHIAnW2dtZu99qvFOPx1eLSlC04Yzj2lVQ
+Content-Type: application/json
+{"id_token":"eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhZG1pbiIsImV4cCI6MTc5ODY5NzU4NSwiYXV0aCI6IlJPTEVfQURNSU4gUk9MRV9VU0VSIEZBQ1RPUl9QQVNTV09SRCIsImlhdCI6MTc5NjEwNTU4NSwidXNlcklkIjoxfQ.qlZ0IwfDZgnCCzuE32bbILleeOhnVBdGY92D…"}
+### POST /api/authenticate
+>>> (application/json) {"username":"admin","password":"wrong"}
+HTTP/1.1 401 
+Content-Type: application/problem+json
+{"detail":"Bad credentials","instance":"/api/authenticate","status":401,"title":"Unauthorized","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.401","path":"/api/authenticate"}
+### POST /api/authenticate
+>>> (application/json) {"username":"","password":""}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.web.rest.AuthenticateController$JWTToken> com.mycompany.myapp.web.rest.AuthenticateController.a…","instance":"/api/authenticate","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/authenticate","fieldErrors":[{"field":"password","message":"size must be between 4 and 100","objectName":"loginVM"},{"field":"username","message":"size must be between 1 and 254","objectName":"loginVM"}]}
+### POST /api/authenticate
+>>> (application/json) {"username":"admin"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.web.rest.AuthenticateController$JWTToken> com.mycompany.myapp.web.rest.AuthenticateController.a…","instance":"/api/authenticate","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/authenticate","fieldErrors":[{"field":"password","message":"must not be null","objectName":"loginVM"}]}
+### POST /api/authenticate
+>>> (application/json) not json
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/authenticate","status":400,"title":"Bad Request"}
+## Register and activate
+### POST /api/register
+>>> (application/json) {"login":"contract","email":"contract@example.com","password":"password1","langKey":"en"}
+HTTP/1.1 201 
+
+### POST /api/register
+>>> (application/json) {"login":"contract","email":"other@example.com","password":"password1","langKey":"en"}
+HTTP/1.1 201 
+
+### POST /api/register
+>>> (application/json) {"login":"contract2","email":"contract@example.com","password":"password1","langKey":"en"}
+HTTP/1.1 201 
+
+### POST /api/register
+>>> (application/json) {"login":"admin","email":"admin2@example.com","password":"password1","langKey":"en"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Login name already used!","instance":"/api/register","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/login-already-used","message":"error.userexists","params":"userManagement","path":"/api/register"}
+### POST /api/register
+>>> (application/json) {"login":"bad login!","email":"not-an-email","password":"password1","langKey":"en"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public void com.mycompany.myapp.web.rest.AccountResource.registerAccount(com.mycompany.myapp.web.rest.vm.ManagedUserVM) with 2 errors: [Field error in object 'man…","instance":"/api/register","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/register","fieldErrors":[{"field":"email","message":"must be a well-formed email address","objectName":"managedUserVM"},{"field":"login","message":"must match \"^(?>[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*)|(?>[_.@A-Za-z0-9-]+)$\"","objectName":"managedUserVM"}]}
+### POST /api/register
+>>> (application/json) {"login":"shortpw","email":"shortpw@example.com","password":"abc","langKey":"en"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public void com.mycompany.myapp.web.rest.AccountResource.registerAccount(com.mycompany.myapp.web.rest.vm.ManagedUserVM): [Field error in object 'managedUserVM' on…","instance":"/api/register","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/register","fieldErrors":[{"field":"password","message":"size must be between 4 and 100","objectName":"managedUserVM"}]}
+### GET /api/activate?key=does-not-exist
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"No user was found for this activation key","instance":"/api/activate","status":400,"title":"Account resource request invalid","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.400","path":"/api/activate"}
+### GET /api/activate
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Required request parameter 'key' for method parameter type String is not present","instance":"/api/activate","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.400","path":"/api/activate"}
+### POST /api/authenticate
+>>> (application/json) {"username":"contract","password":"password1"}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"User contract was not activated","instance":"/api/authenticate","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/authenticate"}
+## Account as user
+### GET /api/account
+HTTP/1.1 200 
+Content-Type: application/json
+{"activated":true,"authorities":["ROLE_USER"],"createdBy":"system","createdDate":null,"email":"user@localhost","firstName":"User","id":2,"imageUrl":"","langKey":"en","lastModifiedBy":"user","lastModifiedDate":"2026-12-01T06:12:38.728408Z","lastName":"Changed","login":"user"}
+### GET /api/authenticate
+HTTP/1.1 204 
+
+### POST /api/account
+>>> (application/json) {"login":"user","firstName":"User","lastName":"Changed","email":"user@localhost","langKey":"en","imageUrl":""}
+HTTP/1.1 200 
+
+### POST /api/account
+>>> (application/json) {"login":"user","firstName":"User","lastName":"User","email":"admin@localhost","langKey":"en"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/email-already-used', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.emailex…","instance":"/api/account","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/email-already-used","message":"error.emailexists","params":"userManagement","path":"/api/account"}
+### POST /api/account
+>>> (application/json) {"login":"user","firstName":"User","lastName":"User","email":"bad","langKey":"en"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public void com.mycompany.myapp.web.rest.AccountResource.saveAccount(com.mycompany.myapp.service.dto.AdminUserDTO) with 2 errors: [Field error in object 'adminUse…","instance":"/api/account","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/account","fieldErrors":[{"field":"email","message":"must be a well-formed email address","objectName":"adminUser"},{"field":"email","message":"size must be between 5 and 254","objectName":"adminUser"}]}
+### POST /api/account/change-password
+>>> (application/json) {"currentPassword":"wrong","newPassword":"newpassword"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Incorrect password","instance":"/api/account/change-password","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/invalid-password","message":"error.http.400","path":"/api/account/change-password"}
+### POST /api/account/change-password
+>>> (application/json) {"currentPassword":"user","newPassword":"abc"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/invalid-password', title='Bad Request', status=400, detail='null', instance='null', properties='null']","instance":"/api/account/change-password","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/invalid-password","message":"error.http.400","path":"/api/account/change-password"}
+### POST /api/account/change-password
+>>> (application/json) {"currentPassword":"user","newPassword":"user"}
+HTTP/1.1 200 
+
+### POST /api/account/reset-password/init
+>>> (text/plain) user@localhost
+HTTP/1.1 200 
+
+### POST /api/account/reset-password/init
+>>> (text/plain) nobody@example.com
+HTTP/1.1 200 
+
+### POST /api/account/reset-password/finish
+>>> (application/json) {"key":"wrong-key","newPassword":"newpassword"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"No user was found for this reset key","instance":"/api/account/reset-password/finish","status":400,"title":"Account resource request invalid","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.400","path":"/api/account/reset-password/finish"}
+### POST /api/account/reset-password/finish
+>>> (application/json) {"key":"wrong-key","newPassword":"abc"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/invalid-password', title='Bad Request', status=400, detail='null', instance='null', properties='null']","instance":"/api/account/reset-password/finish","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/invalid-password","message":"error.http.400","path":"/api/account/reset-password/finish"}
+### GET /api/admin/users
+HTTP/1.1 403 
+WWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"
+
+### GET /api/users
+HTTP/1.1 200 
+X-Total-Count: 2
+Link: <http://localhost:8080/api/users?page=0&size=20>; rel="last",<http://localhost:8080/api/users?page=0&size=20>; rel="first"
+Content-Type: application/json
+[{"id":1,"login":"admin"},{"id":2,"login":"user"}]
+### GET /api/users?page=0&size=1&sort=login,desc
+HTTP/1.1 200 
+X-Total-Count: 2
+Link: <http://localhost:8080/api/users?sort=login%2Cdesc&page=1&size=1>; rel="next",<http://localhost:8080/api/users?sort=login%2Cdesc&page=1&size=1>; rel="last",<http://localhost:8080/api/users?sort=login%2Cdesc&page=0&size=1>; rel="first"
+Content-Type: application/json
+[{"id":2,"login":"user"}]
+### GET /api/authorities
+HTTP/1.1 403 
+Content-Type: application/problem+json
+{"detail":"Access Denied","instance":"/api/authorities","status":403,"title":"Forbidden","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.403","path":"/api/authorities"}
+### GET /management/info
+HTTP/1.1 200 
+Content-Type: application/json
+{"display-ribbon-on-profiles":"dev","git":{},"build":{"artifact":"refapp","name":"Refapp","time":"2026-12-01T06:10:58.532Z","version":"0.0.1-SNAPSHOT","group":"com.mycompany.myapp"},"activeProfiles":["dev","secret-samples","api-docs"]}
+### GET /management/health
+HTTP/1.1 200 
+Content-Type: application/json
+{"groups":["liveness","readiness"],"status":"UP"}
+## User management as admin
+### GET /api/account
+HTTP/1.1 200 
+Content-Type: application/json
+{"activated":true,"authorities":["ROLE_USER","ROLE_ADMIN"],"createdBy":"system","createdDate":null,"email":"admin@localhost","firstName":"Administrator","id":1,"imageUrl":"","langKey":"en","lastModifiedBy":"system","lastModifiedDate":null,"lastName":"Administrator","login":"admin"}
+### GET /management/health
+HTTP/1.1 200 
+Content-Type: application/json
+{"components":{"db":{"details":{"database":"PostgreSQL","validationQuery":"isValid()"},"status":"UP"},"diskSpace":{"details":{"total":270553174016,"free":53578723328,"threshold":10485760,"path":"/tmp/claude-0/refapp/.","exists":true},"status":"UP"},"livenessState":{"status":"UP"},"ping":{"status":"UP"},"readinessState":{"status":"UP"},"ssl":{"details":{"expiringChains":[],"invalidChains":[],"validChains":[]},"status":"UP"}},"groups":["liveness","readiness"],"status":"UP"}
+### GET /api/admin/users?page=0&size=2&sort=id,asc
+HTTP/1.1 200 
+X-Total-Count: 4
+Link: <http://localhost:8080/api/admin/users?sort=id%2Casc&page=1&size=2>; rel="next",<http://localhost:8080/api/admin/users?sort=id%2Casc&page=1&size=2>; rel="last",<http://localhost:8080/api/admin/users?sort=id%2Casc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"activated":true,"authorities":["ROLE_USER","ROLE_ADMIN"],"createdBy":"system","createdDate":null,"email":"admin@localhost","firstName":"Administrator","id":1,"imageUrl":"","langKey":"en","lastModifiedBy":"system","lastModifiedDate":null,"lastName":"Administrator","login":"admin"},{"activated":true,"authorities":["ROLE_USER"],"createdBy":"system","createdDate":null,"email":"user@localhost","firstName":"User","id":2,"imageUrl":"","langKey":"en","lastModifiedBy":"user","lastModifiedDate":"2026-12-01T06:13:06.632240Z","lastName":"Changed","login":"user"}]
+### GET /api/admin/users?page=1&size=2&sort=login,desc
+HTTP/1.1 200 
+X-Total-Count: 4
+Link: <http://localhost:8080/api/admin/users?sort=login%2Cdesc&page=0&size=2>; rel="prev",<http://localhost:8080/api/admin/users?sort=login%2Cdesc&page=1&size=2>; rel="last",<http://localhost:8080/api/admin/users?sort=login%2Cdesc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"activated":false,"authorities":["ROLE_USER"],"createdBy":"system","createdDate":"2026-12-01T06:13:05.780481Z","email":"other@example.com","firstName":null,"id":1009,"imageUrl":null,"langKey":"en","lastModifiedBy":"system","lastModifiedDate":"2026-12-01T06:13:05.780481Z","lastName":null,"login":"contract"},{"activated":true,"authorities":["ROLE_USER","ROLE_ADMIN"],"createdBy":"system","createdDate":null,"email":"admin@localhost","firstName":"Administrator","id":1,"imageUrl":"","langKey":"en","lastModifiedBy":"system","lastModifiedDate":null,"lastName":"Administrator","login":"admin"}]
+### GET /api/admin/users?sort=nonexistent,asc
+HTTP/1.1 400 
+
+### GET /api/admin/users?sort=password,asc
+HTTP/1.1 400 
+
+### GET /api/admin/users/admin
+HTTP/1.1 200 
+Content-Type: application/json
+{"activated":true,"authorities":["ROLE_USER","ROLE_ADMIN"],"createdBy":"system","createdDate":null,"email":"admin@localhost","firstName":"Administrator","id":1,"imageUrl":"","langKey":"en","lastModifiedBy":"system","lastModifiedDate":null,"lastName":"Administrator","login":"admin"}
+### GET /api/admin/users/nobody
+HTTP/1.1 404 
+Content-Type: application/problem+json
+{"detail":"404 NOT_FOUND","instance":"/api/admin/users/nobody","status":404,"title":"Not Found","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.404","path":"/api/admin/users/nobody"}
+### POST /api/admin/users
+>>> (application/json) {"login":"managed","firstName":"Man","lastName":"Aged","email":"managed@example.com","activated":true,"langKey":"en","authorities":["ROLE_USER"]}
+HTTP/1.1 201 
+Location: /api/admin/users/managed
+X-refappApp-alert: userManagement.created
+X-refappApp-params: managed
+Content-Type: application/json
+{"activated":true,"createdBy":"admin","createdDate":"2026-12-01T06:13:07.274624874Z","email":"managed@example.com","firstName":"Man","id":1011,"imageUrl":null,"langKey":"en","lastModifiedBy":"admin","lastModifiedDate":"2026-12-01T06:13:07.274624874Z","lastName":"Aged","login":"managed","resetDate":"2026-12-01T06:13:07.271693071Z"}
+### POST /api/admin/users
+>>> (application/json) {"login":"managed","email":"managed2@example.com","activated":true,"langKey":"en","authorities":["ROLE_USER"]}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/login-already-used', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.userexi…","instance":"/api/admin/users","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/login-already-used","message":"error.userexists","params":"userManagement","path":"/api/admin/users"}
+### POST /api/admin/users
+>>> (application/json) {"login":"managed3","email":"managed@example.com","activated":true,"langKey":"en","authorities":["ROLE_USER"]}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/email-already-used', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.emailex…","instance":"/api/admin/users","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/email-already-used","message":"error.emailexists","params":"userManagement","path":"/api/admin/users"}
+### POST /api/admin/users
+>>> (application/json) {"id":99,"login":"managed4","email":"managed4@example.com"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idexi…","instance":"/api/admin/users","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idexists","params":"userManagement","path":"/api/admin/users"}
+### POST /api/admin/users
+>>> (application/json) {"login":"Bad Login","email":"x"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.User> com.mycompany.myapp.web.rest.UserResource.createUser(com.mycompany.myapp.service.d…","instance":"/api/admin/users","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/admin/users","fieldErrors":[{"field":"email","message":"must be a well-formed email address","objectName":"adminUser"},{"field":"login","message":"must match \"^(?>[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*)|(?>[_.@A-Za-z0-9-]+)$\"","objectName":"adminUser"},{"field":"email","message":"size must be between 5 and 254","objectName":"adminUser"}]}
+### PUT /api/admin/users
+>>> (application/json) {"id":1011,"login":"managed","firstName":"Changed","lastName":"Aged","email":"managed@example.com","activated":false,"langKey":"sv","authorities":["ROLE_USER","ROLE_ADMIN"]}
+HTTP/1.1 200 
+X-refappApp-alert: userManagement.updated
+X-refappApp-params: managed
+Content-Type: application/json
+{"activated":false,"authorities":["ROLE_USER","ROLE_ADMIN"],"createdBy":"admin","createdDate":"2026-12-01T06:13:07.274625Z","email":"managed@example.com","firstName":"Changed","id":1011,"imageUrl":null,"langKey":"sv","lastModifiedBy":"admin","lastModifiedDate":"2026-12-01T06:13:07.274625Z","lastName":"Aged","login":"managed"}
+### PUT /api/admin/users
+>>> (application/json) {"id":1011,"login":"admin","email":"managed@example.com","activated":true,"langKey":"en","authorities":["ROLE_USER"]}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/login-already-used', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.userexi…","instance":"/api/admin/users","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/login-already-used","message":"error.userexists","params":"userManagement","path":"/api/admin/users"}
+### PUT /api/admin/users
+>>> (application/json) {"id":999999,"login":"ghost","email":"ghost@example.com","activated":true,"langKey":"en","authorities":[]}
+HTTP/1.1 404 
+Content-Type: application/problem+json
+{"detail":"404 NOT_FOUND","instance":"/api/admin/users","status":404,"title":"Not Found","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.404","path":"/api/admin/users"}
+### DELETE /api/admin/users/managed
+HTTP/1.1 204 
+X-refappApp-alert: userManagement.deleted
+X-refappApp-params: managed
+
+### DELETE /api/admin/users/nobody
+HTTP/1.1 204 
+X-refappApp-alert: userManagement.deleted
+X-refappApp-params: nobody
+
+### GET /api/authorities
+HTTP/1.1 200 
+Content-Type: application/json
+[{"name":"ROLE_ADMIN"},{"name":"ROLE_USER"}]
+### GET /api/authorities/ROLE_ADMIN
+HTTP/1.1 200 
+Content-Type: application/json
+{"name":"ROLE_ADMIN"}
+### POST /api/authorities
+>>> (application/json) {"name":"ROLE_CONTRACT"}
+HTTP/1.1 201 
+Location: /api/authorities/ROLE_CONTRACT
+X-refappApp-alert: refappApp.adminAuthority.created
+X-refappApp-params: ROLE_CONTRACT
+Content-Type: application/json
+{"name":"ROLE_CONTRACT"}
+### DELETE /api/authorities/ROLE_CONTRACT
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.adminAuthority.deleted
+X-refappApp-params: ROLE_CONTRACT
+
+### DELETE /api/admin/users/contract
+HTTP/1.1 204 
+X-refappApp-alert: userManagement.deleted
+X-refappApp-params: contract
+
+## Entity without pagination: Department
+### POST /api/departments
+>>> (application/json) {"name":"Contract Dept","description":"first"}
+HTTP/1.1 201 
+Location: /api/departments/1054
+X-refappApp-alert: refappApp.department.created
+X-refappApp-params: 1054
+Content-Type: application/json
+{"description":"first","employees":[],"id":1054,"name":"Contract Dept"}
+### POST /api/departments
+>>> (application/json) {"name":"Contract Dept","description":"duplicate"}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 insert into department (description,name,id) values (('duplicate'),('Contract Dept'),('1055'::int8)) was aborted: ERROR: duplicate key value violates unique cons…","instance":"/api/departments","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/departments"}
+### POST /api/departments
+>>> (application/json) {"id":1,"name":"With id"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idexi…","instance":"/api/departments","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idexists","params":"department","path":"/api/departments"}
+### POST /api/departments
+>>> (application/json) {"description":"missing name"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.Department> com.mycompany.myapp.web.rest.DepartmentResource.createDepartment(com.mycompa…","instance":"/api/departments","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/departments","fieldErrors":[{"field":"name","message":"must not be null","objectName":"department"}]}
+### POST /api/departments
+>>> (application/json) {"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.Department> com.mycompany.myapp.web.rest.DepartmentResource.createDepartment(com.mycompa…","instance":"/api/departments","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/departments","fieldErrors":[{"field":"name","message":"size must be between 0 and 50","objectName":"department"}]}
+### POST /api/departments
+>>> (application/json) {"name":
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/departments","status":400,"title":"Bad Request"}
+### POST /api/departments
+>>> (application/json) {"name":42}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 insert into department (description,name,id) values ((NULL),('42'),('1056'::int8)) was aborted: ERROR: duplicate key value violates unique constraint \"ux_departm…","instance":"/api/departments","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/departments"}
+### POST /api/departments
+>>> (application/json) {"name":{"a":1}}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/departments","status":400,"title":"Bad Request"}
+### POST /api/departments
+>>> (application/x-www-form-urlencoded) name=x
+HTTP/1.1 415 
+Accept: application/json, application/yaml, application/*+json
+Content-Type: application/problem+json
+{"detail":"Content-Type 'application/x-www-form-urlencoded;charset=UTF-8' is not supported","instance":"/api/departments","status":415,"title":"Unsupported Media Type","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.415","path":"/api/departments"}
+### GET /api/departments/1054
+HTTP/1.1 200 
+Content-Type: application/json
+{"description":"first","employees":null,"id":1054,"name":"Contract Dept"}
+### GET /api/departments/999999
+HTTP/1.1 404 
+Content-Type: application/problem+json
+{"detail":"404 NOT_FOUND","instance":"/api/departments/999999","status":404,"title":"Not Found","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.404","path":"/api/departments/999999"}
+### GET /api/departments/abc
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to convert 'id' with value: 'abc'","instance":"/api/departments/abc","status":400,"title":"Bad Request"}
+### PUT /api/departments/1054
+>>> (application/json) {"id":1054,"name":"Contract Dept","description":"updated"}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.department.updated
+X-refappApp-params: 1054
+Content-Type: application/json
+{"description":"updated","employees":null,"id":1054,"name":"Contract Dept"}
+### PUT /api/departments/1054
+>>> (application/json) {"name":"no id"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idnul…","instance":"/api/departments/1054","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idnull","params":"department","path":"/api/departments/1054"}
+### PUT /api/departments/1054
+>>> (application/json) {"id":999999,"name":"mismatch"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idinv…","instance":"/api/departments/1054","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idinvalid","params":"department","path":"/api/departments/1054"}
+### PUT /api/departments/999999
+>>> (application/json) {"id":999999,"name":"not found"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idnot…","instance":"/api/departments/999999","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idnotfound","params":"department","path":"/api/departments/999999"}
+### PATCH /api/departments/1054
+>>> (application/merge-patch+json) {"id":1054,"description":"patched"}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.department.updated
+X-refappApp-params: 1054
+Content-Type: application/json
+{"description":"patched","employees":null,"id":1054,"name":"Contract Dept"}
+### PATCH /api/departments/1054
+>>> (application/merge-patch+json) {"id":1054,"description":null}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.department.updated
+X-refappApp-params: 1054
+Content-Type: application/json
+{"description":"patched","employees":null,"id":1054,"name":"Contract Dept"}
+### PATCH /api/departments/1054
+>>> (application/json) {"id":1054,"description":"json patched"}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.department.updated
+X-refappApp-params: 1054
+Content-Type: application/json
+{"description":"json patched","employees":null,"id":1054,"name":"Contract Dept"}
+### PATCH /api/departments/999999
+>>> (application/merge-patch+json) {"id":999999,"description":"x"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"400 BAD_REQUEST, ProblemDetailWithCause[type='https://www.jhipster.tech/problem/problem-with-message', title='Bad Request', status=400, detail='null', instance='null', properties='{message=error.idnot…","instance":"/api/departments/999999","status":400,"title":"Bad Request","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.idnotfound","params":"department","path":"/api/departments/999999"}
+### GET /api/departments?sort=name,desc
+HTTP/1.1 200 
+Content-Type: application/json
+[ {
+  "description" : "starch",
+  "employees" : null,
+  "id" : 1,
+  "name" : "covenant including substantiate"
+}, {
+  "description" : "compassionate",
+  "employees" : null,
+  "id" : 2,
+  "name" : "nervous whoa intrepid"
+}, {
+  "description" : "including little entomb",
+  "employees" : null,
+  "id" :
+### GET /api/departments?page=0&size=2
+HTTP/1.1 200 
+Content-Type: application/json
+[ {
+  "description" : "starch",
+  "employees" : null,
+  "id" : 1,
+  "name" : "covenant including substantiate"
+}, {
+  "description" : "compassionate",
+  "employees" : null,
+  "id" : 2,
+  "name" : "nervous whoa intrepid"
+}, {
+  "description" : "including little entomb",
+  "employees" : null,
+  "id" :
+## Paginated entity with relationships: Employee
+### POST /api/employees
+>>> (application/json) {"firstName":"Ada","lastName":"Contract","email":"ada@example.com","hireDate":"2024-01-02T03:04:05.678Z","salary":1234.56,"department":{"id":1054}}
+HTTP/1.1 201 
+Location: /api/employees/1103
+X-refappApp-alert: refappApp.employee.created
+X-refappApp-params: 1103
+Content-Type: application/json
+{"department":{"description":null,"id":1054,"name":null},"email":"ada@example.com","firstName":"Ada","hireDate":"2024-01-02T03:04:05.678Z","id":1103,"lastName":"Contract","manager":null,"passport":null,"projects":[],"salary":1234.56}
+### GET /api/employees/1103
+HTTP/1.1 200 
+Content-Type: application/json
+{"department":{"description":"json patched","id":1054,"name":"Contract Dept"},"email":"ada@example.com","firstName":"Ada","hireDate":"2024-01-02T03:04:05.678Z","id":1103,"lastName":"Contract","manager":null,"passport":null,"projects":[],"salary":1234.56}
+### POST /api/employees
+>>> (application/json) {"firstName":"No","lastName":"Dept"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.Employee> com.mycompany.myapp.web.rest.EmployeeResource.createEmployee(com.mycompany.mya…","instance":"/api/employees","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/employees","fieldErrors":[{"field":"department","message":"must not be null","objectName":"employee"}]}
+### POST /api/employees
+>>> (application/json) {"firstName":"Bad","lastName":"Dept","department":{"id":999999}}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 insert into employee (department_id,email,first_name,hire_date,last_name,manager_id,passport_id,salary,id) values (('999999'::int8),(NULL),('Bad'),(NULL),('Dept'…","instance":"/api/employees","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/employees"}
+### POST /api/employees
+>>> (application/json) {"firstName":"Bad","lastName":"Email","email":"nope","salary":-1,"department":{"id":1054}}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.Employee> com.mycompany.myapp.web.rest.EmployeeResource.createEmployee(com.mycompany.mya…","instance":"/api/employees","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/employees","fieldErrors":[{"field":"email","message":"must match \"^[^@\\s]+@[^@\\s]+$\"","objectName":"employee"},{"field":"salary","message":"must be greater than or equal to 0","objectName":"employee"}]}
+### POST /api/employees
+>>> (application/json) {"firstName":"Bad","lastName":"Date","hireDate":"yesterday","department":{"id":1054}}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/employees","status":400,"title":"Bad Request"}
+### POST /api/projects
+>>> (application/json) {"title":"Contract Project","language":"HASKELL"}
+HTTP/1.1 201 
+Location: /api/projects/1152
+X-refappApp-alert: refappApp.project.created
+X-refappApp-params: 1152
+Content-Type: application/json
+{"id":1152,"language":"HASKELL","members":[],"title":"Contract Project"}
+### POST /api/projects
+>>> (application/json) {"title":"Bad enum","language":"KLINGON"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/projects","status":400,"title":"Bad Request"}
+### POST /api/projects
+>>> (application/json) {"title":"x"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.Project> com.mycompany.myapp.web.rest.ProjectResource.createProject(com.mycompany.myapp.…","instance":"/api/projects","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/projects","fieldErrors":[{"field":"title","message":"size must be between 2 and 2147483647","objectName":"project"}]}
+### POST /api/passports
+>>> (application/json) {"number":"CONTRACT-1","issuedOn":"2020-02-29"}
+HTTP/1.1 201 
+Location: /api/passports/1202
+X-refappApp-alert: refappApp.passport.created
+X-refappApp-params: 1202
+Content-Type: application/json
+{"employee":null,"id":1202,"issuedOn":"2020-02-29","number":"CONTRACT-1"}
+### PUT /api/employees/1103
+>>> (application/json) {"id":1103,"firstName":"Ada","lastName":"Contract","department":{"id":1054},"passport":{"id":1202},"manager":{"id":1},"projects":[{"id":1152}]}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.employee.updated
+X-refappApp-params: 1103
+Content-Type: application/json
+{"department":{"description":"json patched","id":1054,"name":"Contract Dept"},"email":null,"firstName":"Ada","hireDate":null,"id":1103,"lastName":"Contract","manager":{"id":1},"passport":{"id":1202},"projects":[{"id":1152,"language":"HASKELL","title":"Contract Project"}],"salary":null}
+### GET /api/employees/1103
+HTTP/1.1 200 
+Content-Type: application/json
+{"department":{"description":"json patched","id":1054,"name":"Contract Dept"},"email":null,"firstName":"Ada","hireDate":null,"id":1103,"lastName":"Contract","manager":{"email":"'pYnJ|@`.O","firstName":"Nasir","hireDate":"2023-12-02T14:49:37Z","id":1,"lastName":"Goodwin","salary":32449.19},"passport":{"id":1202,"issuedOn":"2020-02-29","number":"CONTRACT-1"},"projects":[{"id":1152,"language":"HASKELL","title":"Contract Project"}],"salary":null}
+### GET /api/projects/1152
+HTTP/1.1 200 
+Content-Type: application/json
+{"id":1152,"language":"HASKELL","members":null,"title":"Contract Project"}
+### GET /api/passports/1202
+HTTP/1.1 200 
+Content-Type: application/json
+{"employee":{"email":null,"firstName":"Ada","hireDate":null,"id":1103,"lastName":"Contract","salary":null},"id":1202,"issuedOn":"2020-02-29","number":"CONTRACT-1"}
+### GET /api/departments/1054
+HTTP/1.1 200 
+Content-Type: application/json
+{"description":"json patched","employees":null,"id":1054,"name":"Contract Dept"}
+### PATCH /api/employees/1103
+>>> (application/merge-patch+json) {"id":1103,"firstName":"Patched"}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.employee.updated
+X-refappApp-params: 1103
+Content-Type: application/json
+{"department":{"description":"json patched","id":1054,"name":"Contract Dept"},"email":null,"firstName":"Patched","hireDate":null,"id":1103,"lastName":"Contract","manager":{"id":1},"passport":{"id":1202},"projects":null,"salary":null}
+### GET /api/employees?page=0&size=2&sort=id,asc
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?sort=id%2Casc&page=1&size=2>; rel="next",<http://localhost:8080/api/employees?sort=id%2Casc&page=15&size=2>; rel="last",<http://localhost:8080/api/employees?sort=id%2Casc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"department":{"description":"starch","id":1,"name":"covenant including substantiate"},"email":"'pYnJ|@`.O","firstName":"Nasir","hireDate":"2023-12-02T14:49:37Z","id":1,"lastName":"Goodwin","manager":null,"passport":null,"projects":[],"salary":32449.19},{"department":{"description":"compassionate","id":2,"name":"nervous whoa intrepid"},"email":"&09Y7@P-Fdc","firstName":"Florine","hireDate":"2023-12-02T14:55:34Z","id":2,"lastName":"Robel","manager":null,"passport":null,"projects":[],"salary":20770.6}]
+### GET /api/employees?page=1&size=2&sort=lastName,desc&sort=id
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?sort=lastName%2Cdesc&sort=id&page=2&size=2>; rel="next",<http://localhost:8080/api/employees?sort=lastName%2Cdesc&sort=id&page=0&size=2>; rel="prev",<http://localhost:8080/api/employees?sort=lastName%2Cdesc&sort=id&page=15&size=2>; rel="last",<http://localhost:8080/api/employees?sort=lastName%2Cdesc&sort=id&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"department":{"description":"plastic next","id":15,"name":"representation"},"email":"q5\\1@aa'","firstName":"Luna","hireDate":"2023-12-03T06:16:43Z","id":15,"lastName":"Ward","manager":null,"passport":null,"projects":[],"salary":28321.46},{"department":{"description":"polarisation truthfully likewise","id":10,"name":"next excluding"},"email":"xdvUDd@Fl","firstName":"Jayson","hireDate":"2023-12-03T04:03:12Z","id":10,"lastName":"Thiel","manager":null,"passport":null,"projects":[],"salary":14479.56}]
+### GET /api/employees?page=0&size=2&eagerload=false
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?eagerload=false&page=1&size=2>; rel="next",<http://localhost:8080/api/employees?eagerload=false&page=15&size=2>; rel="last",<http://localhost:8080/api/employees?eagerload=false&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"department":{"description":"starch","id":1,"name":"covenant including substantiate"},"email":"'pYnJ|@`.O","firstName":"Nasir","hireDate":"2023-12-02T14:49:37Z","id":1,"lastName":"Goodwin","manager":null,"passport":null,"projects":null,"salary":32449.19},{"department":{"description":"compassionate","id":2,"name":"nervous whoa intrepid"},"email":"&09Y7@P-Fdc","firstName":"Florine","hireDate":"2023-12-02T14:55:34Z","id":2,"lastName":"Robel","manager":null,"passport":null,"projects":null,"salary":20770.6}]
+### GET /api/employees?page=9999&size=2
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?page=9998&size=2>; rel="prev",<http://localhost:8080/api/employees?page=15&size=2>; rel="last",<http://localhost:8080/api/employees?page=0&size=2>; rel="first"
+Content-Type: application/json
+[]
+### GET /api/employees?page=-1&size=2
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?page=1&size=2>; rel="next",<http://localhost:8080/api/employees?page=15&size=2>; rel="last",<http://localhost:8080/api/employees?page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"department":{"description":"starch","id":1,"name":"covenant including substantiate"},"email":"'pYnJ|@`.O","firstName":"Nasir","hireDate":"2023-12-02T14:49:37Z","id":1,"lastName":"Goodwin","manager":null,"passport":null,"projects":[],"salary":32449.19},{"department":{"description":"compassionate","id":2,"name":"nervous whoa intrepid"},"email":"&09Y7@P-Fdc","firstName":"Florine","hireDate":"2023-12-02T14:55:34Z","id":2,"lastName":"Robel","manager":null,"passport":null,"projects":[],"salary":20770.6}]
+### GET /api/employees?page=abc&size=xyz
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?page=1&size=20>; rel="next",<http://localhost:8080/api/employees?page=1&size=20>; rel="last",<http://localhost:8080/api/employees?page=0&size=20>; rel="first"
+Content-Type: application/json
+[ {
+  "department" : {
+    "description" : "starch",
+    "id" : 1,
+    "name" : "covenant including substantiate"
+  },
+  "email" : "'pYnJ|@`.O",
+  "firstName" : "Nasir",
+  "hireDate" : "2023-12-02T14:49:37Z",
+  "id" : 1,
+  "lastName" : "Goodwin",
+  "manager" : null,
+  "passport" : null,
+  "projects"
+### GET /api/employees?size=0
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?page=1&size=20>; rel="next",<http://localhost:8080/api/employees?page=1&size=20>; rel="last",<http://localhost:8080/api/employees?page=0&size=20>; rel="first"
+Content-Type: application/json
+[ {
+  "department" : {
+    "description" : "starch",
+    "id" : 1,
+    "name" : "covenant including substantiate"
+  },
+  "email" : "'pYnJ|@`.O",
+  "firstName" : "Nasir",
+  "hireDate" : "2023-12-02T14:49:37Z",
+  "id" : 1,
+  "lastName" : "Goodwin",
+  "manager" : null,
+  "passport" : null,
+  "projects"
+### GET /api/employees?sort=nonexistent,asc
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"org.hibernate.query.sqm.UnknownPathException: Could not resolve attribute 'nonexistent' of 'com.mycompany.myapp.domain.Employee' [select employee from Employee employee left join fetch employee.passpo…","instance":"/api/employees","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/employees"}
+### GET /api/employees?sort=department.name,asc&size=2
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?sort=department.name%2Casc&page=1&size=2>; rel="next",<http://localhost:8080/api/employees?sort=department.name%2Casc&page=15&size=2>; rel="last",<http://localhost:8080/api/employees?sort=department.name%2Casc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"department":{"description":"json patched","id":1054,"name":"Contract Dept"},"email":null,"firstName":"Patched","hireDate":null,"id":1103,"lastName":"Contract","manager":{"email":"'pYnJ|@`.O","firstName":"Nasir","hireDate":"2023-12-02T14:49:37Z","id":1,"lastName":"Goodwin","salary":32449.19},"passport":{"id":1202,"issuedOn":"2020-02-29","number":"CONTRACT-1"},"projects":[{"id":1152,"language":"HASKELL","title":"Contract Project"}],"salary":null},{"department":{"description":"including little entomb","id":3,"name":"above aware"},"email":".{8LFt@v^W8g(","firstName":"Louvenia","hireDate":"2023-12-03T10:47:10Z","id":3,"lastName":"Bauch","manager":null,"passport":null,"projects":[],"salary":4193.16}]
+### GET /api/employees?sort=lastName,sideways&size=2
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{
+  "detail" : "org.hibernate.query.sqm.UnknownPathException: Could not resolve attribute 'sideways' of 'com.mycompany.myapp.domain.Employee' [select employee from Employee employee left join fetch employee.passport left join fetch employee.manager left join fetch employee.department order by employ
+### GET /api/employees?filter=passport-is-null
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/employees?filter=passport-is-null&page=1&size=20>; rel="next",<http://localhost:8080/api/employees?filter=passport-is-null&page=1&size=20>; rel="last",<http://localhost:8080/api/employees?
+### GET /api/passports?filter=employee-is-null
+HTTP/1.1 200 
+Content-Type: application/json
+[ {
+  "employee" : null,
+  "id" : 1,
+  "issuedOn" : "2023-12-02",
+  "number" : "unabashedly so"
+}, {
+  "employee" : null,
+  "id" : 2,
+  "issuedOn" : "2023-12-02",
+  "number" : "unexpectedly"
+}, {
+  "employee" : null,
+  "id" : 3,
+  "issuedOn" : "2023-12-03",
+  "number" : "which against kindly"
+}, {
+ 
+### DELETE /api/departments/1054
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 delete from department where id=('1054'::int8) was aborted: ERROR: update or delete on table \"department\" violates foreign key constraint \"fk_employee__departmen…","instance":"/api/departments/1054","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/departments/1054"}
+### DELETE /api/employees/1103
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.employee.deleted
+X-refappApp-params: 1103
+
+### DELETE /api/employees/1103
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.employee.deleted
+X-refappApp-params: 1103
+
+### DELETE /api/employees/999999
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.employee.deleted
+X-refappApp-params: 999999
+
+### DELETE /api/departments/1054
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.department.deleted
+X-refappApp-params: 1054
+
+### DELETE /api/projects/1152
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.project.deleted
+X-refappApp-params: 1152
+
+### DELETE /api/passports/1202
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.passport.deleted
+X-refappApp-params: 1202
+
+## Every field type: FieldSample
+### POST /api/field-samples
+>>> (application/json) {"stringField":"text","integerField":42,"longField":9007199254740993,"bigDecimalField":1234567890123456.78,"floatField":1.5,"doubleField":2.25,"booleanField":true,"localDateField":"2024-02-29","zonedDateTimeField":"2024-02-29T10:11:12+02:00","instantField":"2024-02-29T10:11:12.123456Z","durationField":"PT1H30M","localTimeField":"13:14:15","uuidField":"123e4567-e89b-12d3-a456-426614174000","enumField":"HASKELL","blobField":"aGVsbG8=","blobFieldContentType":"text/plain","anyBlobField":"aGVsbG8=","anyBlobFieldContentType":"application/octet-stream","imageBlobField":"iVBORw0KGgo=","imageBlobFieldContentType":"image/png","textBlobField":"long text"}
+HTTP/1.1 201 
+Location: /api/field-samples/1256
+X-refappApp-alert: refappApp.fieldSample.created
+X-refappApp-params: 1256
+Content-Type: application/json
+{
+  "anyBlobField" : "aGVsbG8=",
+  "anyBlobFieldContentType" : "application/octet-stream",
+  "bigDecimalField" : 1234567890123456.78,
+  "blobField" : "aGVsbG8=",
+  "blobFieldContentType" : "text/plain",
+  "booleanField" : true,
+  "doubleField" : 2.25,
+  "durationField" : "PT1H30M",
+  "enumField" : "
+### GET /api/field-samples/
+HTTP/1.1 404 
+Content-Type: application/problem+json
+{"detail":"No static resource api/field-samples for request '/api/field-samples/'.","instance":"/api/field-samples/","status":404,"title":"Not Found","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.404","path":"/api/field-samples/"}
+### POST /api/field-samples
+>>> (application/json) {}
+HTTP/1.1 201 
+Location: /api/field-samples/1257
+X-refappApp-alert: refappApp.fieldSample.created
+X-refappApp-params: 1257
+Content-Type: application/json
+{"anyBlobField":null,"anyBlobFieldContentType":null,"bigDecimalField":null,"blobField":null,"blobFieldContentType":null,"booleanField":null,"doubleField":null,"durationField":null,"enumField":null,"floatField":null,"id":1257,"imageBlobField":null,"imageBlobFieldContentType":null,"instantField":null,"integerField":null,"localDateField":null,"localTimeField":null,"longField":null,"stringField":null,"textBlobField":null,"uuidField":null,"zonedDateTimeField":null}
+### POST /api/field-samples
+>>> (application/json) {"integerField":"x"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"integerField":1.5}
+HTTP/1.1 201 
+Location: /api/field-samples/1258
+X-refappApp-alert: refappApp.fieldSample.created
+X-refappApp-params: 1258
+Content-Type: application/json
+{"anyBlobField":null,"anyBlobFieldContentType":null,"bigDecimalField":null,"blobField":null,"blobFieldContentType":null,"booleanField":null,"doubleField":null,"durationField":null,"enumField":null,"floatField":null,"id":1258,"imageBlobField":null,"imageBlobFieldContentType":null,"instantField":null,"integerField":1,"localDateField":null,"localTimeField":null,"longField":null,"stringField":null,"textBlobField":null,"uuidField":null,"zonedDateTimeField":null}
+### POST /api/field-samples
+>>> (application/json) {"integerField":99999999999}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"localDateField":"2024-02-30"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"uuidField":"nope"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"durationField":"90 minutes"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"durationField":5400}
+HTTP/1.1 201 
+Location: /api/field-samples/1259
+X-refappApp-alert: refappApp.fieldSample.created
+X-refappApp-params: 1259
+Content-Type: application/json
+{"anyBlobField":null,"anyBlobFieldContentType":null,"bigDecimalField":null,"blobField":null,"blobFieldContentType":null,"booleanField":null,"doubleField":null,"durationField":"PT1H30M","enumField":null,"floatField":null,"id":1259,"imageBlobField":null,"imageBlobFieldContentType":null,"instantField":null,"integerField":null,"localDateField":null,"localTimeField":null,"longField":null,"stringField":null,"textBlobField":null,"uuidField":null,"zonedDateTimeField":null}
+### POST /api/field-samples
+>>> (application/json) {"localTimeField":"25:00"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"blobField":"!!!not base64!!!","blobFieldContentType":"text/plain"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"booleanField":"yes"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/field-samples","status":400,"title":"Bad Request"}
+### POST /api/field-samples
+>>> (application/json) {"instantField":"2024-02-29T10:11:12+02:00","zonedDateTimeField":"2024-02-29T10:11:12Z","localTimeField":"01:02","durationField":"P1DT0.5S","doubleField":1e3}
+HTTP/1.1 201 
+Location: /api/field-samples/1260
+X-refappApp-alert: refappApp.fieldSample.created
+X-refappApp-params: 1260
+Content-Type: application/json
+{"anyBlobField":null,"anyBlobFieldContentType":null,"bigDecimalField":null,"blobField":null,"blobFieldContentType":null,"booleanField":null,"doubleField":1000.0,"durationField":"PT24H0.5S","enumField":null,"floatField":null,"id":1260,"imageBlobField":null,"imageBlobFieldContentType":null,"instantField":"2024-02-29T08:11:12Z","integerField":null,"localDateField":null,"localTimeField":"01:02:00","longField":null,"stringField":null,"textBlobField":null,"uuidField":null,"zonedDateTimeField":"2024-02-29T10:11:12Z"}
+### DELETE /api/field-samples/
+HTTP/1.1 404 
+Content-Type: application/problem+json
+{"detail":"No static resource api/field-samples for request '/api/field-samples/'.","instance":"/api/field-samples/","status":404,"title":"Not Found","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.404","path":"/api/field-samples/"}
+## Validation rules: ValidatedSample (infinite scroll)
+### POST /api/validated-samples
+>>> (application/json) {"requiredString":"r","uniqueCode":"CONTRACT","boundedString":"abcd","patternString":"Hello","boundedInteger":50,"boundedLong":500,"boundedDecimal":10.5,"boundedFloat":5,"boundedDouble":0.5,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z","boundedBlob":"aGVsbG8=","boundedBlobContentType":"text/plain"}
+HTTP/1.1 201 
+Location: /api/validated-samples/1303
+X-refappApp-alert: refappApp.validatedSample.created
+X-refappApp-params: 1303
+Content-Type: application/json
+{"boundedBlob":"aGVsbG8=","boundedBlobContentType":"text/plain","boundedDecimal":10.5,"boundedDouble":0.5,"boundedFloat":5.0,"boundedInteger":50,"boundedLong":500,"boundedString":"abcd","id":1303,"patternString":"Hello","requiredDate":"2024-01-01","requiredEnum":"ENGLISH","requiredInstant":"2024-01-01T00:00:00Z","requiredString":"r","uniqueCode":"CONTRACT"}
+### POST /api/validated-samples
+>>> (application/json) {"requiredString":"r","uniqueCode":"CONTRACT","boundedString":"abcd","patternString":"Hello","boundedInteger":50,"boundedLong":500,"boundedDecimal":10.5,"boundedFloat":5,"boundedDouble":0.5,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z","boundedBlob":"aGVsbG8=","boundedBlobContentType":"text/plain"}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 insert into validated_sample (bounded_blob,bounded_blob_content_type,bounded_decimal,bounded_double,bounded_float,bounded_integer,bounded_long,bounded_string,pat…","instance":"/api/validated-samples","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/validated-samples"}
+### POST /api/validated-samples
+>>> (application/json) {}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.ValidatedSample> com.mycompany.myapp.web.rest.ValidatedSampleResource.createValidatedSam…","instance":"/api/validated-samples","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/validated-samples","fieldErrors":[{"field":"requiredEnum","message":"must not be null","objectName":"validatedSample"},{"field":"requiredInstant","message":"must not be null","objectName":"validatedSample"},{"field":"boundedDouble","message":"must not be null","objectName":"validatedSample"},"...3 more"]}
+### POST /api/validated-samples
+>>> (application/json) {"requiredString":"r","uniqueCode":"C2","boundedString":"ab","patternString":"hello","boundedInteger":0,"boundedLong":1001,"boundedDecimal":-1,"boundedFloat":11,"boundedDouble":2,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z","boundedBlob":"","boundedBlobContentType":"text/plain"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.ValidatedSample> com.mycompany.myapp.web.rest.ValidatedSampleResource.createValidatedSam…","instance":"/api/validated-samples","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/validated-samples","fieldErrors":[{"field":"boundedInteger","message":"must be greater than or equal to 1","objectName":"validatedSample"},{"field":"boundedLong","message":"must be less than or equal to 1000","objectName":"validatedSample"},{"field":"boundedString","message":"size must be between 3 and 10","objectName":"validatedSample"},"...4 more"]}
+### POST /api/validated-samples
+>>> (application/json) {"requiredString":"r","uniqueCode":"C3","boundedString":"abcdefghijklmnop","boundedDouble":0.5,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z"}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.ValidatedSample> com.mycompany.myapp.web.rest.ValidatedSampleResource.createValidatedSam…","instance":"/api/validated-samples","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/validated-samples","fieldErrors":[{"field":"boundedString","message":"size must be between 3 and 10","objectName":"validatedSample"}]}
+### PUT /api/validated-samples/1303
+>>> (application/json) {"id":1303,"requiredString":""}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [1] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.domain.ValidatedSample> com.mycompany.myapp.web.rest.ValidatedSampleResource.updateValidatedSam…","instance":"/api/validated-samples/1303","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/validated-samples/1303","fieldErrors":[{"field":"requiredEnum","message":"must not be null","objectName":"validatedSample"},{"field":"requiredInstant","message":"must not be null","objectName":"validatedSample"},{"field":"boundedDouble","message":"must not be null","objectName":"validatedSample"},"...2 more"]}
+### PATCH /api/validated-samples/1303
+>>> (application/merge-patch+json) {"id":1303,"boundedInteger":1000}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"Error while committing the transaction [Validation failed for classes [com.mycompany.myapp.domain.ValidatedSample] during update time for groups [jakarta.validation.groups.Default, ]\nList of constrain…","instance":"/api/validated-samples/1303","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/validated-samples/1303"}
+### PATCH /api/validated-samples/1303
+>>> (application/merge-patch+json) {"id":1303,"requiredString":null}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.validatedSample.updated
+X-refappApp-params: 1303
+Content-Type: application/json
+{"boundedBlob":"aGVsbG8=","boundedBlobContentType":"text/plain","boundedDecimal":10.5,"boundedDouble":0.5,"boundedFloat":5.0,"boundedInteger":50,"boundedLong":500,"boundedString":"abcd","id":1303,"patternString":"Hello","requiredDate":"2024-01-01","requiredEnum":"ENGLISH","requiredInstant":"2024-01-01T00:00:00Z","requiredString":"r","uniqueCode":"CONTRACT"}
+### GET /api/validated-samples?page=0&size=2&sort=id,desc
+HTTP/1.1 200 
+X-Total-Count: 31
+Link: <http://localhost:8080/api/validated-samples?sort=id%2Cdesc&page=1&size=2>; rel="next",<http://localhost:8080/api/validated-samples?sort=id%2Cdesc&page=15&size=2>; rel="last",<http://localhost:8080/api/validated-samples?sort=id%2Cdesc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"boundedBlob":"aGVsbG8=","boundedBlobContentType":"text/plain","boundedDecimal":10.5,"boundedDouble":0.5,"boundedFloat":5.0,"boundedInteger":50,"boundedLong":500,"boundedString":"abcd","id":1303,"patternString":"Hello","requiredDate":"2024-01-01","requiredEnum":"ENGLISH","requiredInstant":"2024-01-01T00:00:00Z","requiredString":"r","uniqueCode":"CONTRACT"},{"boundedBlob":"iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAC/VBMVEUAAADLqqNLVmysmYO6p4u1mIWwjn6wkH61lYSwj36zkoKxkYCxkYCxkH+8mYa5loSxkH6wkIC1k4K3loWujXywj36wj36xkH6si320k4KxkH+wj37GoY2ykYCxkH+zkoJ5cnfJo4/TrJfCnYqx…","boundedBlobContentType":"image/png","boundedDecimal":836.2,"boundedDouble":0.41,"boundedFloat":4.17,"boundedInteger":90,"boundedLong":856,"boundedString":"aside once","id":30,"patternString":"Gkzel","requiredDate":"2023-12-02","requiredEnum":"HASKELL","requiredInstant":"2023-12-03T13:21:01Z","requiredString":"collaboration tentacle fooey","uniqueCode":"the gadzooks"}]
+### DELETE /api/validated-samples/1303
+HTTP/1.1 204 
+X-refappApp-alert: refappApp.validatedSample.deleted
+X-refappApp-params: 1303
+
+## DTO and service: Task
+### POST /api/tasks
+>>> (application/json) {"title":"Contract task","status":"OPEN","dueDate":"2025-12-24","estimate":3,"assignee":{"id":1}}
+HTTP/1.1 201 
+Location: /api/tasks/1354
+X-refappApp-alert: refappApp.task.created
+X-refappApp-params: 1354
+Content-Type: application/json
+{"assignee":{"id":1,"login":null},"dueDate":"2025-12-24","estimate":3,"id":1354,"parent":null,"status":"OPEN","title":"Contract task"}
+### GET /api/tasks/1354
+HTTP/1.1 200 
+Content-Type: application/json
+{"assignee":{"id":1,"login":"admin"},"dueDate":"2025-12-24","estimate":3,"id":1354,"parent":null,"status":"OPEN","title":"Contract task"}
+### POST /api/tasks
+>>> (application/json) {"title":"Child","status":"DONE","parent":{"id":1354},"assignee":{"id":2,"login":"ignored"}}
+HTTP/1.1 201 
+Location: /api/tasks/1355
+X-refappApp-alert: refappApp.task.created
+X-refappApp-params: 1355
+Content-Type: application/json
+{"assignee":{"id":2,"login":"ignored"},"dueDate":null,"estimate":null,"id":1355,"parent":{"assignee":null,"dueDate":null,"estimate":null,"id":1354,"parent":null,"status":null,"title":null},"status":"DONE","title":"Child"}
+### POST /api/tasks
+>>> (application/json) {"title":"Bad user","status":"OPEN","assignee":{"id":999999}}
+HTTP/1.1 500 
+Content-Type: application/problem+json
+{"detail":"could not execute batch [Batch entry 0 insert into task (assignee_id,due_date,estimate,parent_id,status,title,id) values (('999999'::int8),(NULL),(NULL),(NULL),('OPEN'),('Bad user'),('1356'::int8)) wa…","instance":"/api/tasks","status":500,"title":"Internal Server Error","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.500","path":"/api/tasks"}
+### POST /api/tasks
+>>> (application/json) {"title":"","status":"NOPE","estimate":-1}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Failed to read request","instance":"/api/tasks","status":400,"title":"Bad Request"}
+### POST /api/tasks
+>>> (application/json) {"status":"OPEN","estimate":-1}
+HTTP/1.1 400 
+Content-Type: application/problem+json
+{"detail":"Validation failed for argument [0] in public org.springframework.http.ResponseEntity<com.mycompany.myapp.service.dto.TaskDTO> com.mycompany.myapp.web.rest.TaskResource.createTask(com.mycompany.myapp.s…","instance":"/api/tasks","status":400,"title":"Method argument not valid","type":"https://www.jhipster.tech/problem/constraint-violation","message":"error.validation","path":"/api/tasks","fieldErrors":[{"field":"estimate","message":"must be greater than or equal to 0","objectName":"task"},{"field":"title","message":"must not be null","objectName":"task"}]}
+### PUT /api/tasks/1354
+>>> (application/json) {"id":1354,"title":"Contract task","status":"IN_PROGRESS"}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.task.updated
+X-refappApp-params: 1354
+Content-Type: application/json
+{"assignee":null,"dueDate":null,"estimate":null,"id":1354,"parent":null,"status":"IN_PROGRESS","title":"Contract task"}
+### PATCH /api/tasks/1354
+>>> (application/merge-patch+json) {"id":1354,"estimate":8}
+HTTP/1.1 200 
+X-refappApp-alert: refappApp.task.updated
+X-refappApp-params: 1354
+Content-Type: application/json
+{"assignee":null,"dueDate":null,"estimate":8,"id":1354,"parent":null,"status":"IN_PROGRESS","title":"Contract task"}
+### GET /api/tasks?page=0&size=2&sort=id,desc
+HTTP/1.1 200 
+X-Total-Count: 34
+Link: <http://localhost:8080/api/tasks?sort=id%2Cdesc&page=1&size=2>; rel="next",<http://localhost:8080/api/tasks?sort=id%2Cdesc&page=16&size=2>; rel="last",<http://localhost:8080/api/tasks?sort=id%2Cdesc&page=0&size=2>; rel="first"
+Content-Type: application/json
+[{"assignee":{"id":2,"login":"user"},"dueDate":null,"estimate":null,"id":1355,"parent":{"assignee":null,"dueDate":null,"estimate":null,"id":1354,"parent":null,"status":null,"title":"Contract task"},"status":"DONE","title":"Child"},{"assignee":null,"dueDate":null,"estimate":8,"id":1354,"parent":null,"status":"IN_PROGRESS","title":"Contract task"}]
+### GET /api/tasks?sort=assignee.login,asc&size=1
+HTTP/1.1 200 
+X-Total-Count: 34
+Link: <http://localhost:8080/api/tasks?sort=assignee.login%2Casc&page=1&size=1>; rel="next",<http://localhost:8080/api/tasks?sort=assignee.login%2Casc&page=33&size=1>; rel="last",<http://localhost:8080/api/tasks?sort=assignee.login%2Casc&page=0&size=1>; rel="first"
+Content-Type: application/json
+[{"assignee":{"id":2,"login":"user"},"dueDate":null,"estimate":null,"id":1352,"parent":{"assignee":null,"dueDate":null,"estimate":null,"id":1351,"parent":null,"status":null,"title":"Contract task"},"status":"DONE","title":"Child"}]
+## Authorization
+### GET /api/tasks/1354
+HTTP/1.1 200 
+Content-Type: application/json
+### DELETE /api/tasks/1354
+HTTP/1.1 500 
+Content-Type: application/problem+json
+### POST /api/admin/users
+>>> (application/json) {"login":"nope","email":"nope@example.com"}
+HTTP/1.1 403 
+WWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"
+
+### DELETE /api/admin/users/admin
+HTTP/1.1 403 
+WWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"
+
+### POST /api/authorities
+>>> (application/json) {"name":"ROLE_X"}
+HTTP/1.1 403 
+Content-Type: application/problem+json
+{"detail":"Access Denied","instance":"/api/authorities","status":403,"title":"Forbidden","type":"https://www.jhipster.tech/problem/problem-with-message","message":"error.http.403","path":"/api/authorities"}
+### GET /api/account
+HTTP/1.1 401 
+WWW-Authenticate: Bearer error="invalid_token", error_description="An error occurred while attempting to decode the Jwt: Malformed token", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1", resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /api/departments
+HTTP/1.1 401 
+WWW-Authenticate: Bearer error="invalid_token", error_description="An error occurred while attempting to decode the Jwt: Malformed token", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1", resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### OPTIONS /api/departments
+HTTP/1.1 401 
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"
+
+### GET /
+HTTP/1.1 200 
+Last-Modified: Tue, 01 Dec 2026 06:08:01 GMT
+Accept-Ranges: bytes
+Content-Type: text/html
+[index.html]

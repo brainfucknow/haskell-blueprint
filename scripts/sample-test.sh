@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Generates an application from samples/reference.jdl with this blueprint,
+# then builds it, runs its hspec suite, starts it and runs the stock JHipster
+# Cypress suite against it.
+#
+# Usage: scripts/sample-test.sh [angular|react|vue]
+#
+# Environment:
+#   DATABASE_URL  PostgreSQL the app and its tests use
+#                 (default postgresql://refapp:refapp@localhost:5432/refapp)
+#   APP_DIR       where to generate (default $RUNNER_TEMP or /tmp, sample-<client>)
+#   SKIP_E2E=1    stop after the hspec suite
+#   CYPRESS_BROWSER  browser passed to cypress run (default chrome)
+set -euo pipefail
+
+CLIENT="${1:-angular}"
+case "$CLIENT" in angular | react | vue) ;; *)
+  echo "unknown client framework: $CLIENT" >&2
+  exit 2
+  ;;
+esac
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP_DIR="${APP_DIR:-${RUNNER_TEMP:-/tmp}/sample-$CLIENT}"
+export DATABASE_URL="${DATABASE_URL:-postgresql://refapp:refapp@localhost:5432/refapp}"
+CLI="$ROOT/cli/cli.cjs"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+step "Generating $CLIENT sample in $APP_DIR"
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR"
+cd "$APP_DIR"
+sed "s/clientFramework angular/clientFramework $CLIENT/" "$ROOT/samples/reference.jdl" > reference.jdl
+grep -q "clientFramework $CLIENT" reference.jdl
+git init -q
+node "$CLI" import-jdl reference.jdl --no-insight --skip-git --force
+git add -A
+git -c user.name=sample -c user.email=sample@localhost commit -q -m "generated"
+
+step "Regenerating to check idempotency"
+node "$CLI" import-jdl reference.jdl --no-insight --skip-git --skip-install --force
+if [ -n "$(git status --porcelain)" ]; then
+  git status --short
+  git --no-pager diff | head -200
+  echo "regeneration changed files" >&2
+  exit 1
+fi
+
+step "Formatter and linter"
+npm run backend:format:check
+npm run backend:lint
+
+step "Building the backend with -Wall -Werror"
+npm run backend:build
+
+step "Running the hspec suite"
+npm run backend:test
+
+if [ "${SKIP_E2E:-}" = "1" ]; then
+  exit 0
+fi
+
+step "Building the client"
+npm run webapp:build
+
+step "Starting the backend"
+npm run backend:start > server.log 2>&1 &
+SERVER_PID=$!
+trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+for _ in $(seq 1 60); do
+  if curl -sf http://localhost:8080/management/health > /dev/null; then break; fi
+  if ! kill -0 $SERVER_PID 2> /dev/null; then
+    cat server.log
+    echo "backend exited" >&2
+    exit 1
+  fi
+  sleep 2
+done
+curl -sf http://localhost:8080/management/health
+
+step "Running the stock Cypress suite"
+npx cypress run --e2e --browser "${CYPRESS_BROWSER:-chrome}"

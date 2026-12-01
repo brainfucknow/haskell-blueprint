@@ -55,6 +55,15 @@ export default class extends BaseApplicationGenerator {
       async writeServer({ application }) {
         await this.writeFiles({ sections: serverFiles, context: application });
       },
+      // server/.env is ignored by git. It is the example plus the development signing key, so a
+      // generated application starts as it is. The key never goes into a tracked file.
+      writeLocalEnv({ application }) {
+        const example = this.readDestination(`${SERVER_DIR}.env.example`);
+        this.writeDestination(
+          `${SERVER_DIR}.env`,
+          example.replace(/^JWT_BASE64_SECRET=$/m, `JWT_BASE64_SECRET=${application.jwtSecretKey}`),
+        );
+      },
     });
   }
 

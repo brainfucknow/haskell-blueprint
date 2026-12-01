@@ -8,16 +8,19 @@ module JHipster.User.Types
   , Token (..)
   , adminUser
   , userRef
-  , validPasswordLength
+  , validPassword
   , validateLogin
   , validateUser
   ) where
 
 import App.Model (User (..))
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.:?), (.=))
+import Data.ByteString qualified as BS
 import Data.Int (Int64)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Time (UTCTime)
 import Database.Persist.Sql (Entity (..), fromSqlKey)
 import JHipster.Types (Ref, refWith)
@@ -160,8 +163,17 @@ wellFormedEmail value
   domain = T.drop 1 rest
   valid = not (T.null local) && not (T.null domain) && not (T.any (\c -> c == '@' || c == ' ') domain) && not (T.any (== ' ') local)
 
-validPasswordLength :: Text -> Bool
-validPasswordLength candidate = T.length candidate >= 4 && T.length candidate <= 100
+-- | BCrypt reads a password as a C string of at most 72 bytes. Anything it
+-- would cut off or stop at is refused, so two different accepted passwords
+-- never hash alike.
+hashable :: Text -> Maybe Text
+hashable candidate
+  | T.any (== '\0') candidate = Just "must not contain a NUL character"
+  | BS.length (TE.encodeUtf8 candidate) > 72 = Just "must be at most 72 bytes in UTF-8"
+  | otherwise = Nothing
+
+validPassword :: Text -> Bool
+validPassword candidate = T.length candidate >= 4 && T.length candidate <= 100 && isNothing (hashable candidate)
 
 -- | The checks of @AdminUserDTO@. With @withPassword@ the body is a
 -- registration and the password is checked as well.
@@ -174,7 +186,7 @@ validateUser withPassword u =
     <* check "email" [wellFormedEmail, size 5 254] u.email
     <* check "imageUrl" [size 0 256] u.imageUrl
     <* check "langKey" [size 2 10] u.langKey
-    <* check "password" [size 4 100] (if withPassword then u.password else Nothing)
+    <* check "password" [size 4 100, hashable] (if withPassword then u.password else Nothing)
 
 validateLogin :: Login -> Validation (Text, Text)
 validateLogin body =

@@ -5,10 +5,11 @@ import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Database.Persist.Sql (Entity (..), runSqlPool, selectFirst, (==.))
 import JHipster.Env (Env (..))
-import Network.HTTP.Types (hContentType, methodPost)
+import Network.HTTP.Types (hContentType, methodPost, methodPut)
 import Network.Wai.Test (SResponse (..))
 import Test.Hspec
 import Test.Hspec.Wai (liftIO, request, shouldRespondWith, with)
@@ -108,6 +109,34 @@ spec ctx = with (pure ctx.app) $ describe "account" $ do
     it "lets a registration replace one that was never activated" $ do
       send methodPost "/api/register" Nothing (Just (registration "pending" "pending@example.com")) `shouldRespondWith` 201
       send methodPost "/api/register" Nothing (Just (registration "pending" "pending2@example.com")) `shouldRespondWith` 201
+
+    it "does not let a registration replace an account an administrator deactivated" $ do
+      admin <- adminToken
+      let managed = object ["login" .= ("disabled" :: Text), "email" .= ("disabled@example.com" :: Text), "authorities" .= (["ROLE_USER"] :: [Text])]
+      created <- send methodPost "/api/admin/users" (Just admin) (Just managed)
+      let deactivated = object ["id" .= createdId created, "login" .= ("disabled" :: Text), "email" .= ("disabled@example.com" :: Text), "activated" .= False]
+      send methodPut "/api/admin/users" (Just admin) (Just deactivated) `shouldRespondWith` 200
+      sameLogin <- send methodPost "/api/register" Nothing (Just (registration "disabled" "elsewhere@example.com"))
+      sameEmail <- send methodPost "/api/register" Nothing (Just (registration "someoneelse" "disabled@example.com"))
+      liftIO (map messageOf [sameLogin, sameEmail] `shouldBe` map Just ["error.userexists", "error.emailexists"])
+      get' "/api/admin/users/disabled" (Just admin) `shouldRespondWith` 200
+
+    it "does not let an email take the login of another account, or a login its email" $ do
+      asEmail <- send methodPost "/api/register" Nothing (Just (registration "shadow1" "admin"))
+      asLogin <- send methodPost "/api/register" Nothing (Just (registration "admin@localhost" "shadow2@example.com"))
+      liftIO $ do
+        simpleStatus asEmail `shouldBe` toEnum 400
+        messageOf asLogin `shouldBe` Just "error.userexists"
+      send methodPost "/api/authenticate" Nothing (Just (credentials "admin@localhost" "admin")) `shouldRespondWith` 200
+
+    it "rejects passwords bcrypt would cut off" $ do
+      let long = T.replicate 73 "a"
+      response <- send methodPost "/api/register" Nothing (Just (object ["login" .= ("longpw" :: Text), "email" .= ("longpw@example.com" :: Text), "password" .= long]))
+      liftIO $ do
+        messageOf response `shouldBe` Just "error.validation"
+        hasFieldError "password" response `shouldBe` True
+      token <- userToken
+      send methodPost "/api/account/change-password" (Just token) (Just (object ["currentPassword" .= ("user" :: Text), "newPassword" .= long])) `shouldRespondWith` 400
 
     it "validates login, email and password" $ do
       response <- send methodPost "/api/register" Nothing (Just (object ["login" .= ("bad login!" :: Text), "email" .= ("nope" :: Text), "password" .= ("abc" :: Text)]))

@@ -126,9 +126,10 @@ create<%- hs.type %> ctx token = do
 
 spec :: TestContext -> Spec
 spec ctx = with (pure ctx.app) $ describe "<%- path %>" $ do
-  it "requires a token" $ do
+  it "requires a token, and checks it before it reads the body" $ do
     get' (encodePath path) Nothing `shouldRespondWith` 401
     send methodPost (encodePath path) Nothing (Just (object (sample 0))) `shouldRespondWith` 401
+    request methodPost (encodePath path) [(hContentType, "application/json")] "{" `shouldRespondWith` 401
 
   it "creates an entity and returns it with Location and alert headers" $ do
     token <- userToken

@@ -8,6 +8,9 @@ module JHipster.User.Repository
   , findById
   , findByLogin
   , findByResetKey
+  , isPendingRegistration
+  , provisionAdmin
+  , usersWithIdentifier
   , hashPassword
   , insertUser
   , listAuthorities
@@ -25,6 +28,7 @@ import Crypto.Random (getRandomBytes)
 import Data.ByteString (ByteString)
 import Data.ByteString.Base16 qualified as Base16
 import Data.Int (Int64)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -55,6 +59,18 @@ findByLogin login = getBy (UniqueUserLogin (T.toLower login))
 -- | Emails are stored in lower case.
 findByEmail :: Text -> DB (Maybe (Entity User))
 findByEmail email = selectFirst [UserEmail ==. Just (T.toLower email)] []
+
+-- | Every user that has this text as login or as email. A text may only
+-- identify one account, whichever of the two columns it is in: the login
+-- form accepts both.
+usersWithIdentifier :: Text -> DB [Entity User]
+usersWithIdentifier identifier =
+  selectList ([UserLogin ==. T.toLower identifier] ||. [UserEmail ==. Just (T.toLower identifier)]) []
+
+-- | A registration that was never activated. An account an administrator
+-- deactivated has no activation key and is not one.
+isPendingRegistration :: User -> Bool
+isPendingRegistration user = not user.userActivated && isJust user.userActivationKey
 
 findByActivationKey :: Text -> DB (Maybe (Entity User))
 findByActivationKey key = selectFirst [UserActivationKey ==. Just key] []
@@ -118,6 +134,35 @@ insertUser new = do
   key <- insert user
   setAuthorities key new.authorities
   pure (Entity key user)
+
+-- | Creates the user @admin@ with this password hash unless a user with
+-- @ROLE_ADMIN@ exists. Returns whether it did.
+provisionAdmin :: Text -> UTCTime -> DB Bool
+provisionAdmin passwordHash now = do
+  administrators <- count [UserAuthorityAuthorityName ==. AuthorityKey "ROLE_ADMIN"]
+  taken <- usersWithIdentifier "admin"
+  if administrators > 0 || not (null taken)
+    then pure False
+    else do
+      _ <-
+        insertUser
+          NewUser
+            { login = "admin"
+            , passwordHash
+            , firstName = Just "Administrator"
+            , lastName = Just "Administrator"
+            , email = Nothing
+            , imageUrl = Nothing
+            , activated = True
+            , langKey = Just "en"
+            , activationKey = Nothing
+            , resetKey = Nothing
+            , resetDate = Nothing
+            , createdBy = "system"
+            , now
+            , authorities = ["ROLE_ADMIN", "ROLE_USER"]
+            }
+      pure True
 
 deleteUser :: UserId -> DB ()
 deleteUser userId = do

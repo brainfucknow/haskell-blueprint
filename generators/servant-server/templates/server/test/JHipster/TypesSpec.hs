@@ -2,6 +2,7 @@ module JHipster.TypesSpec (spec) where
 
 import Data.Aeson (Value (..), decode, eitherDecode, encode, object, (.=))
 import Data.Either (isLeft)
+import Data.Text qualified as T
 import JHipster.Types
 import Test.Hspec
 
@@ -22,6 +23,18 @@ spec = describe "JHipster.Types" $ do
       durationFromText "90 minutes" `shouldBe` Nothing
       durationFromText "P" `shouldBe` Nothing
       durationFromText "PT" `shouldBe` Nothing
+
+    it "rejects exponents and oversized numbers without expanding them" $ do
+      durationFromText "PT1e1000000000S" `shouldBe` Nothing
+      durationFromText "PT1e3S" `shouldBe` Nothing
+      durationFromText ("PT" <> T.replicate 5000 "9" <> "S") `shouldBe` Nothing
+      durationFromText "PT0.1234567891S" `shouldBe` Nothing
+      (eitherDecode "1e1000000000" :: Either String Duration) `shouldSatisfy` isLeft
+
+    it "keeps signs and nanosecond fractions" $ do
+      durationFromText "PT-1.5S" `shouldBe` Just (Duration (-1500000000))
+      durationFromText "-PT1M" `shouldBe` Just (Duration (-60000000000))
+      durationFromText "PT0.000000001S" `shouldBe` Just (Duration 1)
 
     it "reads a JSON number as seconds" $
       decode "5400" `shouldBe` Just (Duration 5400000000000)

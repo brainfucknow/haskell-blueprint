@@ -86,6 +86,12 @@ exports[`SubGenerator server of servant JHipster blueprint > run > should succee
   "server/migrations/00000000000000_initial_schema.sql": {
     "stateCleared": "modified",
   },
+  "server/migrations/dev/00000000000001_default_accounts.sql": {
+    "stateCleared": "modified",
+  },
+  "server/migrations/dev/index.txt": {
+    "stateCleared": "modified",
+  },
   "server/migrations/index.txt": {
     "stateCleared": "modified",
   },

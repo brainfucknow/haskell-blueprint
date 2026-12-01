@@ -107,11 +107,11 @@ createUser auth body = do
   resetKey <- randomKey
   now <- liftIO getCurrentTime
   outcome <- runDb $ do
-    sameLogin <- findByLogin login
-    sameEmail <- maybe (pure Nothing) findByEmail valid.email
-    case (sameLogin, sameEmail) of
-      (Just _, _) -> pure (Left loginAlreadyUsed)
-      (_, Just _) -> pure (Left emailAlreadyUsed)
+    loginHolders <- usersWithIdentifier login
+    emailHolders <- maybe (pure []) usersWithIdentifier valid.email
+    case (loginHolders, emailHolders) of
+      (_ : _, _) -> pure (Left loginAlreadyUsed)
+      (_, _ : _) -> pure (Left emailAlreadyUsed)
       _ -> do
         created <-
           insertUser
@@ -145,13 +145,13 @@ updateUser auth body = do
   login <- T.toLower <$> orFail internalError valid.login
   now <- liftIO getCurrentTime
   outcome <- runDb $ do
-    sameLogin <- findByLogin login
-    sameEmail <- maybe (pure Nothing) findByEmail valid.email
+    loginHolders <- usersWithIdentifier login
+    emailHolders <- maybe (pure []) usersWithIdentifier valid.email
     existing <- maybe (pure Nothing) findById valid.id
-    let takenByOther = maybe False (\(Entity key _) -> Just (fromSqlKey key) /= valid.id)
+    let takenByOther = any (\(Entity key _) -> Just (fromSqlKey key) /= valid.id)
     case existing of
-      _ | takenByOther sameEmail -> pure (Left emailAlreadyUsed)
-      _ | takenByOther sameLogin -> pure (Left loginAlreadyUsed)
+      _ | takenByOther emailHolders -> pure (Left emailAlreadyUsed)
+      _ | takenByOther loginHolders -> pure (Left loginAlreadyUsed)
       Nothing -> pure (Left notFound)
       Just (Entity userId _) -> do
         update

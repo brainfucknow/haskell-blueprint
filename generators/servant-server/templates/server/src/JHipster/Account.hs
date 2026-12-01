@@ -9,6 +9,7 @@ import Control.Monad (unless)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString.Lazy qualified as LBS
 import Data.Foldable (for_)
+import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -86,8 +87,10 @@ authenticate body = do
 isAuthenticated :: AuthResult AuthUser -> AppM NoContent
 isAuthenticated auth = NoContent <$ requireUser auth
 
--- | A user that registered but never activated the account does not block
--- the login or the email for a new registration.
+-- | A registration that was never activated does not block its login or
+-- email for a new one. Every other account does, also one an administrator
+-- deactivated, and also when the text is its login and the new user wants it
+-- as email or the other way round.
 register :: AdminUser -> AppM NoContent
 register body = do
   valid <- validated "managedUserVM" (validateUser True body)
@@ -97,14 +100,14 @@ register body = do
   activationKey <- randomKey
   now <- liftIO getCurrentTime
   outcome <- runDb $ do
-    sameLogin <- findByLogin login
-    sameEmail <- maybe (pure Nothing) findByEmail valid.email
-    case (sameLogin, sameEmail) of
-      (Just (Entity _ existing), _) | existing.userActivated -> pure (Left loginAlreadyUsed)
-      (_, Just (Entity _ existing)) | existing.userActivated -> pure (Left emailAlreadyUsed)
+    loginHolders <- usersWithIdentifier login
+    emailHolders <- maybe (pure []) usersWithIdentifier valid.email
+    let blocks = not . isPendingRegistration . entityVal
+    case () of
+      _ | any blocks loginHolders -> pure (Left loginAlreadyUsed)
+      _ | any blocks emailHolders -> pure (Left emailAlreadyUsed)
       _ -> do
-        for_ sameLogin (deleteUser . entityKey)
-        for_ sameEmail (deleteUser . entityKey)
+        for_ (nub (map entityKey (loginHolders <> emailHolders))) deleteUser
         Right
           <$> insertUser
             NewUser
@@ -153,10 +156,10 @@ saveAccount auth body = do
   valid <- validated "adminUser" (validateUser False body{login = Just user.userLogin})
   now <- liftIO getCurrentTime
   outcome <- runDb $ do
-    sameEmail <- maybe (pure Nothing) findByEmail valid.email
-    case sameEmail of
-      Just (Entity otherId _) | otherId /= userId -> pure (Left emailAlreadyUsed)
-      _ ->
+    emailHolders <- maybe (pure []) usersWithIdentifier valid.email
+    if any ((/= userId) . entityKey) emailHolders
+      then pure (Left emailAlreadyUsed)
+      else
         Right
           <$> update
             userId
@@ -174,7 +177,7 @@ changePassword :: AuthResult AuthUser -> PasswordChange -> AppM NoContent
 changePassword auth body = do
   Entity userId user <- currentUser auth
   newPassword <- orFail invalidPassword body.newPassword
-  unless (validPasswordLength newPassword) (failWith invalidPassword)
+  unless (validPassword newPassword) (failWith invalidPassword)
   unless (maybe False (verifyPassword user.userPasswordHash) body.currentPassword) (failWith invalidPassword)
   hashed <- hashPassword newPassword >>= orFail internalError
   NoContent <$ runDb (update userId [UserPasswordHash =. hashed])
@@ -199,7 +202,7 @@ requestPasswordReset rawEmail = do
 finishPasswordReset :: KeyAndPassword -> AppM NoContent
 finishPasswordReset body = do
   newPassword <- orFail invalidPassword body.newPassword
-  unless (validPasswordLength newPassword) (failWith invalidPassword)
+  unless (validPassword newPassword) (failWith invalidPassword)
   hashed <- hashPassword newPassword >>= orFail internalError
   now <- liftIO getCurrentTime
   let fresh user = maybe False (> addUTCTime (-86400) now) user.userResetDate

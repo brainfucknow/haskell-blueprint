@@ -24,7 +24,7 @@ import Data.Aeson.Types (Pair)
 import Data.Attoparsec.Text qualified as P
 import Data.ByteString (ByteString)
 import Data.ByteString.Base64 qualified as B64
-import Data.Fixed (Fixed (..), Nano)
+import Data.Char (digitToInt, isDigit)
 import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Scientific (Scientific, base10Exponent, toBoundedInteger)
@@ -132,11 +132,24 @@ durationFromText input = either (const Nothing) Just (P.parseOnly (parser <* P.e
         let total = maybe 0 (* 86400) days * nanosPerSecond + fromMaybe 0 timeParts
         pure (if negative then negate total else total)
   nanosPerSecond = 1000000000 :: Integer
-  component units = P.signed P.decimal <* P.satisfy (P.inClass units) :: P.Parser Integer
+  component units = signed digits <* P.satisfy (P.inClass units)
+  -- Seconds with up to nine fraction digits, as nanoseconds. No exponent
+  -- notation: a library parser would expand @1e1000000000@ in memory.
   secondsComponent = do
-    MkFixed nanos <- P.signed P.rational :: P.Parser Nano
+    sign <- signOf
+    whole <- digits
+    fraction <- P.option "" (P.char '.' *> P.takeWhile1 isDigit)
     _ <- P.satisfy (P.inClass "Ss")
-    pure nanos
+    if T.length fraction > 9
+      then fail "more than nine fraction digits"
+      else pure (sign * (whole * nanosPerSecond + readDigits (T.justifyLeft 9 '0' fraction)))
+  signed number = (*) <$> signOf <*> number
+  signOf = P.option 1 ((-1) <$ P.char '-' <|> 1 <$ P.char '+') :: P.Parser Integer
+  -- At most 18 digits, which covers every value an Int64 of nanoseconds holds.
+  digits = do
+    text <- P.takeWhile1 isDigit
+    if T.length text > 18 then fail "too many digits" else pure (readDigits text)
+  readDigits = T.foldl' (\total digit -> total * 10 + toInteger (digitToInt digit)) 0
 
 -- | A related row inside another entity's JSON. Only @id@ is read from
 -- requests. Responses carry the fields the owning entity chose to show.

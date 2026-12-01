@@ -2,6 +2,7 @@
 module JHipster.Config
   ( Config (..)
   , ConfigError (..)
+  , isDevelopment
   , loadConfig
   , parseConfig
   ) where
@@ -48,8 +49,15 @@ data Config = Config
   -- ^ @MAIL_FROM@
   , mailBaseUrl :: Text
   -- ^ @MAIL_BASE_URL@, used in links of activation and reset mails
+  , initialAdminPassword :: Maybe Text
+  -- ^ @INITIAL_ADMIN_PASSWORD@, creates the user @admin@ when no administrator exists
   }
   deriving (Eq, Show)
+
+-- | With the @dev@ or @test@ profile the default accounts exist and account
+-- mails are written to the log.
+isDevelopment :: Config -> Bool
+isDevelopment config = any (`elem` config.profiles) ["dev", "test"]
 
 newtype ConfigError = ConfigError [Text]
   deriving (Eq, Show)
@@ -91,10 +99,11 @@ parseConfig vars = do
       profiles = optional "APP_PROFILES" ["dev"] (Right . filter (not . T.null) . map T.strip . T.splitOn ",")
       mailFrom = optional "MAIL_FROM" "noreply@localhost" Right
       mailBaseUrl = optional "MAIL_BASE_URL" "http://127.0.0.1:8080" Right
+      initialAdminPassword = optional "INITIAL_ADMIN_PASSWORD" Nothing (Right . Just)
       problems =
         lefts [void port, void databaseUrl, void databasePoolSize, void jwtSecret, void jwtValiditySeconds]
           <> lefts [void jwtValidityRememberMeSeconds, void staticDir, void migrationsDir, void profiles]
-          <> lefts [void mailFrom, void mailBaseUrl]
+          <> lefts [void mailFrom, void mailBaseUrl, void initialAdminPassword]
   unless (null problems) (Left problems)
   first pure $
     Config
@@ -109,6 +118,7 @@ parseConfig vars = do
       <*> profiles
       <*> mailFrom
       <*> mailBaseUrl
+      <*> initialAdminPassword
  where
   first f = either (Left . f) Right
   lookupVar name = case Map.lookup name vars of

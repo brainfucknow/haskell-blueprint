@@ -52,7 +52,9 @@ jobs:
       - name: Start PostgreSQL
         run: <%- nodePackageManager %> run docker:db:up
       - name: Configure the backend
-        run: cp <%- servantServerDir %>.env.example <%- servantServerDir %>.env
+        run: |
+          cp <%- servantServerDir %>.env.example <%- servantServerDir %>.env
+          echo "JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\n')" >> <%- servantServerDir %>.env
       - name: Run backend test
         run: <%- nodePackageManager %> run ci:backend:test
 <%_ if (!skipClient) { _%>

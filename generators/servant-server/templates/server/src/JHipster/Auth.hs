@@ -11,8 +11,8 @@
 module JHipster.Auth
   ( AuthUser (..)
   , Protected
+  , RequireUser
   , adminAuthority
-  , guarded
   , isAdmin
   , issueToken
   , jwtSettingsFor
@@ -44,10 +44,10 @@ import JHipster.Env (AppM, Env (..), failWith)
 import JHipster.Error (forbiddenBare, internalError, unauthorizedBare)
 import Network.HTTP.Types (hAuthorization)
 import Network.Wai (Request, requestHeaders)
-import Servant (HasContextEntry (..), HasServer (..), hoistServer, (:>))
+import Servant (HasContextEntry (..), HasServer (..), err401, (:>))
 import Servant.Auth.Server (AuthResult (..), FromJWT (..), JWTSettings (..), ToJWT (..), defaultJWTSettings, fromSecret, makeJWT, verifyJWT)
 import Servant.Server.Internal.Delayed (addAuthCheck)
-import Servant.Server.Internal.DelayedIO (withRequest)
+import Servant.Server.Internal.DelayedIO (delayedFailFatal, withRequest)
 
 data AuthUser = AuthUser
   { login :: Text
@@ -118,9 +118,25 @@ requireAdmin result = do
   user <- requireUser result
   if isAdmin user then pure user else failWith forbiddenBare
 
--- | Runs the authentication check before every handler of a sub API.
-guarded :: (HasServer api '[]) => Proxy api -> AuthResult AuthUser -> ServerT api AppM -> ServerT api AppM
-guarded proxy result = hoistServer proxy (requireUser result *>)
+-- | Put this in front of routes that always need a user. A request without
+-- a valid token is answered with 401 before its body is read, so anonymous
+-- callers never reach the JSON decoders.
+data RequireUser
+
+instance (HasServer api context, HasContextEntry context JWTSettings) => HasServer (RequireUser :> api) context where
+  type ServerT (RequireUser :> api) m = AuthUser -> ServerT api m
+
+  hoistServerWithContext _ contextProxy transform server =
+    hoistServerWithContext (Proxy @api) contextProxy transform . server
+
+  route _ context server =
+    route (Proxy @api) context (server `addAuthCheck` withRequest check)
+   where
+    settings = getContextEntry context :: JWTSettings
+    check request =
+      liftIO (checkToken settings request) >>= \case
+        Authenticated user -> pure user
+        _ -> delayedFailFatal err401
 
 issueToken :: AuthUser -> Bool -> AppM Text
 issueToken user rememberMe = do

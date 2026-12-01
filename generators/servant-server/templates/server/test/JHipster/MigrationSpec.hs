@@ -30,8 +30,14 @@ spec ctx = describe "JHipster.Migration" $ do
 
   it "has applied every file of the index" $ do
     index <- indexEntries <$> TIO.readFile (ctx.env.config.migrationsDir </> "index.txt")
+    development <- indexEntries <$> TIO.readFile (ctx.env.config.migrationsDir </> "dev" </> "index.txt")
     applied <- appliedNames ctx
-    applied `shouldMatchList` index
+    filter (not . ("spec_" `T.isPrefixOf`)) applied `shouldMatchList` (index <> development)
+
+  it "keeps the default accounts out of the migrations every deployment runs" $ do
+    index <- indexEntries <$> TIO.readFile (ctx.env.config.migrationsDir </> "index.txt")
+    contents <- mapM (TIO.readFile . (ctx.env.config.migrationsDir </>) . T.unpack) index
+    filter ("INSERT INTO jhi_user " `T.isInfixOf`) contents `shouldBe` []
 
   it "does nothing when run again" $ do
     earlier <- appliedNames ctx

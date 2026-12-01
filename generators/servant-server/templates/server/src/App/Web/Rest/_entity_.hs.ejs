@@ -12,7 +12,7 @@ if (!hs.withService) imports.push(`import App.Repository.${hs.type} (${importNam
 imports.push('import Data.Int (Int64)');
 if (hs.paginated && hasToMany) imports.push('import Data.Maybe (fromMaybe)');
 if (hs.paginated) imports.push('import Data.Text (Text)');
-imports.push('import JHipster.Auth (Protected, guarded)');
+imports.push('import JHipster.Auth (RequireUser)');
 imports.push(`import JHipster.Env (AppM${hs.paginated ? ', failWith' : ''}, runDb)`);
 imports.push(hs.paginated ? 'import JHipster.Pagination (PageParam, Paged, SizeParam, SortParams, pageRequest, paged, parseSort, resolveSort)' : 'import JHipster.Pagination (Page (..))');
 imports.push(`import JHipster.Rest (Alerted, Created, MergePatchJSON, Resource (..), createEntity, deleteEntity, getEntity${hs.withDto ? ', mapResource' : ''}, patchEntity, updateEntity)`);
@@ -30,29 +30,30 @@ module App.Web.Rest.<%- hs.type %>
 
 <%- sorted.join('\n') %>
 
-type <%- hs.type %>Api = "<%- hs.apiPath %>" :> Protected :> <%- hs.type %>Routes
-
-type <%- hs.type %>Routes =
-  ReqBody '[JSON] <%- wire %> :> Verb 'POST 201 '[JSON] (Created <%- wire %>)
-    :<|> Capture "id" Int64 :> ReqBody '[JSON] <%- wire %> :> Put '[JSON] (Alerted <%- wire %>)
-    :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] <%- wire %> :> Patch '[JSON] (Alerted <%- wire %>)
+-- | Every route needs a token. It is checked before the body is read.
+type <%- hs.type %>Api =
+  "<%- hs.apiPath %>"
+    :> RequireUser
+    :> ( ReqBody '[JSON] <%- wire %> :> Verb 'POST 201 '[JSON] (Created <%- wire %>)
+           :<|> Capture "id" Int64 :> ReqBody '[JSON] <%- wire %> :> Put '[JSON] (Alerted <%- wire %>)
+           :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] <%- wire %> :> Patch '[JSON] (Alerted <%- wire %>)
 <%_ if (hs.paginated) { _%>
-    :<|> PageParam :> SizeParam :> SortParams<%- hasToMany ? ' :> QueryParam "eagerload" Bool' : '' %> :> Get '[JSON] (<%- listType %>)
+           :<|> PageParam :> SizeParam :> SortParams<%- hasToMany ? ' :> QueryParam "eagerload" Bool' : '' %> :> Get '[JSON] (<%- listType %>)
 <%_ } else { _%>
-    :<|> Get '[JSON] <%- listType %>
+           :<|> Get '[JSON] <%- listType %>
 <%_ } _%>
-    :<|> Capture "id" Int64 :> Get '[JSON] <%- wire %>
-    :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+           :<|> Capture "id" Int64 :> Get '[JSON] <%- wire %>
+           :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+       )
 
 <%- fn.server %> :: ServerT <%- hs.type %>Api AppM
-<%- fn.server %> auth =
-  guarded (Proxy @<%- hs.type %>Routes) auth $
-    createEntity resource
-      :<|> updateEntity resource
-      :<|> patchEntity resource
-      :<|> list
-      :<|> getEntity resource
-      :<|> deleteEntity resource
+<%- fn.server %> _user =
+  createEntity resource
+    :<|> updateEntity resource
+    :<|> patchEntity resource
+    :<|> list
+    :<|> getEntity resource
+    :<|> deleteEntity resource
 
 resource :: Resource <%- wire %>
 <%_ if (hs.withDto) { _%>

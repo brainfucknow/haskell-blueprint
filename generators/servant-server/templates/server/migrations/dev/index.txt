@@ -1,0 +1,2 @@
+# Development data, applied after the migrations when APP_PROFILES contains dev.
+00000000000001_default_accounts.sql

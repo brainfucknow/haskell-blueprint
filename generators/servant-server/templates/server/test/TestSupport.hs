@@ -58,6 +58,7 @@ import Network.HTTP.Types (Method, hAuthorization, hContentType, methodGet, meth
 import Network.Wai (Application)
 import Network.Wai.Test (SResponse (..))
 import System.Environment (lookupEnv)
+import System.FilePath ((</>))
 import Test.Hspec (Expectation, expectationFailure)
 import Test.Hspec.Wai (WaiSession, request)
 import Text.Read (readMaybe)
@@ -86,6 +87,7 @@ testConfig databaseUrl =
     , profiles = ["test"]
     , mailFrom = "test@localhost"
     , mailBaseUrl = "http://localhost"
+    , initialAdminPassword = Nothing
     }
 
 -- | libpq accepts a URI or a keyword string. Both get the search path added.
@@ -108,6 +110,7 @@ withTestContext action = do
       $ \_ ->
         bracket (newEnv (testConfig (withSearchPath schema baseUrl)) quiet) (destroyAllResources . (.pool)) $ \env -> do
           runMigrations env.config.migrationsDir env.pool quiet
+          runMigrations (env.config.migrationsDir </> "dev") env.pool quiet
           counter <- newIORef 0
           action TestContext{env, app = application api env server, counter}
 

@@ -63,14 +63,35 @@ Then, in the generated application:
 
 ```bash
 npm run docker:db:up              # PostgreSQL on localhost:5432, or use your own
-cp server/.env.example server/.env   # only on a fresh checkout, the generator writes server/.env itself
 npm run backend:build             # cabal build all, with -Wall -Werror
 npm run backend:test              # the hspec suite, needs PostgreSQL
 npm run webapp:build              # builds the client into server/static
 npm run backend:start             # http://localhost:8080, applies the migrations
 ```
 
-Log in with `admin`/`admin` or `user`/`user`.
+Log in with `admin`/`admin` or `user`/`user`. These accounts exist with the
+`dev` profile only, which is the default.
+
+The generator writes `server/.env` with a signing key for development. The
+file is ignored by git. On a fresh checkout create it yourself:
+
+```bash
+cp server/.env.example server/.env
+echo "JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\n')" >> server/.env
+```
+
+### Running it for others
+
+Set `APP_PROFILES=prod` (the `Dockerfile` does) and give the backend:
+
+- `JWT_BASE64_SECRET`, your own. Whoever knows it can sign a token for any
+  user. `docker/app.yml` refuses to start without it.
+- `INITIAL_ADMIN_PASSWORD`, once. Without the `dev` profile no account exists.
+  This creates the user `admin` when there is no administrator yet.
+
+Outside the `dev` profile account mails are not logged, and they are not
+delivered either (see known gaps). Self registration and password reset
+therefore do not complete there until mail delivery is added.
 
 | Script                                            | What it does                                                         |
 | ------------------------------------------------- | -------------------------------------------------------------------- |
@@ -194,8 +215,10 @@ table `rel_<entity>__<relationship>`.
   (`withAdminUi` is forced to `false`). `/management/health` and
   `/management/info` exist. User management and, with Angular, authority
   management work.
-- Mail. Activation and password reset mails are written to the backend log
-  with their link instead of being sent.
+- Mail. Activation and password reset mails are not sent. With the `dev`
+  profile they are written to the backend log with their link. With any other
+  profile only the fact is logged, so registration, password reset and the
+  first login of users an administrator creates cannot complete there.
 - No fake data is loaded in development.
 - `pattern` rules run on PCRE, not on `java.util.regex`. The common syntax is
   the same. Java-only constructs such as `\p{javaLetter}` reject every value.

@@ -52,7 +52,9 @@ jobs:
       - name: Start PostgreSQL
         run: npm run docker:db:up
       - name: Configure the backend
-        run: cp server/.env.example server/.env
+        run: |
+          cp server/.env.example server/.env
+          echo "JWT_BASE64_SECRET=$(openssl rand -base64 64 | tr -d '\\n')" >> server/.env
       - name: Run backend test
         run: npm run ci:backend:test
       - name: Run frontend test

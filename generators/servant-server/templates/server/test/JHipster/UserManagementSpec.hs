@@ -4,6 +4,10 @@ import App.Info (alertPrefix)
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Text (Text)
+import Data.Time (getCurrentTime)
+import Database.Persist.Sql (runSqlPool)
+import JHipster.Env (Env (..))
+import JHipster.User.Repository (provisionAdmin)
 import Network.HTTP.Types (methodDelete, methodPost, methodPut)
 import Network.Wai.Test (SResponse (..))
 import Test.Hspec
@@ -68,6 +72,14 @@ spec ctx = with (pure ctx.app) $ describe "user management" $ do
     it "answers 204 when deleting a login that does not exist" $ do
       token <- adminToken
       send methodDelete "/api/admin/users/nobody" (Just token) Nothing `shouldRespondWith` 204
+
+  describe "the first administrator" $ do
+    it "is only created while no administrator exists" $ do
+      created <- liftIO $ do
+        now <- getCurrentTime
+        runSqlPool (provisionAdmin "not-a-real-hash" now) ctx.env.pool
+      liftIO (created `shouldBe` False)
+      send methodPost "/api/authenticate" Nothing (Just (object ["username" .= ("admin" :: Text), "password" .= ("admin" :: Text)])) `shouldRespondWith` 200
 
   describe "GET /api/users" $ do
     it "shows id and login to any authenticated user" $ do

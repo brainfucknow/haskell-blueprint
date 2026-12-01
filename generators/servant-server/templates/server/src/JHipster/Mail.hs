@@ -1,5 +1,9 @@
--- | Account mails. This version writes them to the log instead of sending
--- them, so the keys are available during development.
+-- | Account mails. This version does not deliver mail.
+--
+-- With the @dev@ or @test@ profile the mail is written to the log with its
+-- link, so the keys are at hand during development. With any other profile
+-- only the fact is logged: a log that carries usable activation and reset
+-- keys would let its readers take over accounts.
 module JHipster.Mail
   ( sendActivationMail
   , sendCreationMail
@@ -8,7 +12,7 @@ module JHipster.Mail
 
 import Control.Monad.Reader (asks)
 import Data.Text (Text)
-import JHipster.Config (Config (..))
+import JHipster.Config (Config (..), isDevelopment)
 import JHipster.Env (AppM, Env (..), logInfo)
 
 sendActivationMail :: Text -> Text -> AppM ()
@@ -22,5 +26,8 @@ sendPasswordResetMail = mail "password reset" "/account/reset/finish?key="
 
 mail :: Text -> Text -> Text -> Text -> AppM ()
 mail kind linkPath recipient key = do
-  baseUrl <- asks (.config.mailBaseUrl)
-  logInfo ("Mail not sent (" <> kind <> ") to " <> recipient <> ": " <> baseUrl <> linkPath <> key)
+  config <- asks (.config)
+  logInfo $
+    if isDevelopment config
+      then "Mail not sent (" <> kind <> ") to " <> recipient <> ": " <> config.mailBaseUrl <> linkPath <> key
+      else "Mail not sent (" <> kind <> "): mail delivery is not configured"

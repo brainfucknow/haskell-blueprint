@@ -33,13 +33,7 @@ export const serverFiles = {
   ],
   project: [
     serverBlock({
-      templates: [
-        'cabal.project',
-        'README.md',
-        { sourceFile: 'env', destinationFile: '.env.example' },
-        { sourceFile: 'env', destinationFile: '.env' },
-        'src/App/Info.hs',
-      ],
+      templates: ['cabal.project', 'README.md', { sourceFile: 'env', destinationFile: '.env.example' }, 'src/App/Info.hs'],
     }),
     serverBlock({
       transform: false,
@@ -51,6 +45,8 @@ export const serverFiles = {
         'app/Main.hs',
         'models/User.persistentmodels',
         'migrations/00000000000000_initial_schema.sql',
+        'migrations/dev/00000000000001_default_accounts.sql',
+        'migrations/dev/index.txt',
       ],
     }),
   ],

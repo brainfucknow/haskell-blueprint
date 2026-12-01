@@ -80,13 +80,44 @@ Each one ends with the generator tests, the sample test and a commit.
 | Entity options `filter`, `search`, `readOnly`, `embedded` | Stop generation with a message                           | Not in the v1 list                                                                                                                               |
 | Regex engine for `pattern`                                | `regex-tdfa` (POSIX ERE)                                 | Pure Haskell, no C dependency. Java-only syntax is listed in the README as a gap                                                                 |
 
+## Status
+
+All nine milestones are implemented. Verified on 2026-12-01 with
+`scripts/sample-test.sh` for each client, against PostgreSQL 16:
+
+| Check                                                            | Angular      | React        | Vue          |
+| ---------------------------------------------------------------- | ------------ | ------------ | ------------ |
+| `jhipster --blueprints servant import-jdl samples/reference.jdl` | passes       | passes       | passes       |
+| Second generation changes nothing                                | passes       | passes       | passes       |
+| Fourmolu check and HLint                                         | clean        | clean        | clean        |
+| `cabal build all` with `-Wall -Werror`                           | passes       | passes       | passes       |
+| hspec suite                                                      | 166 examples | 166 examples | 166 examples |
+| Stock Cypress suite                                              | 100 of 100   | 93 of 93     | 93 of 93     |
+
+Also verified by hand: an entity added to the generated Angular application
+(`Invoice`, with a relationship) adds two migration files, leaves the earlier
+ones untouched, and the application builds and passes its 179 examples.
+
+Not verified:
+
+- The GitHub Actions workflows (of this repository and of generated
+  applications) have not run yet.
+- The Docker image has not been built. Only `docker build --check` and
+  `docker compose config` ran, because package mirrors are not reachable from
+  build containers in the development sandbox.
+
+Milestones 2 to 7 were developed together and are in one commit. The library
+modules, the entity templates and the generator code depend on each other too
+much to split them afterwards into commits that each build.
+
 ## Open questions
 
 None of these changes scope, so work continues. They are listed for review.
 
-1. This sandbox blocks `downloads.haskell.org` and `download.cypress.io`.
-   GHC and the Cypress binary are taken from the official Docker images
-   (`haskell:9.10.3`, `cypress/included`) here. CI on GitHub uses
+1. The development sandbox blocks `downloads.haskell.org` and
+   `download.cypress.io`. GHC and Cabal were copied out of the official
+   `haskell:9.10.3` image, and Cypress ran from `cypress/included:16.0.0`
+   (`CYPRESS_DOCKER_IMAGE` of the sample script). CI on GitHub uses
    `haskell-actions/setup` and the normal Cypress download.
 2. The reference answers `500` for unique and foreign key violations and for
    unknown sort properties. The backend follows the contract for constraint
@@ -94,3 +125,9 @@ None of these changes scope, so work continues. They are listed for review.
    for unknown sort properties. See `deviations.md`.
 3. Whether activation and reset mails should be sent over SMTP in a later
    version.
+4. Stock JHipster 9.4.0 adds `"defaultCommand": "app"` to `.yo-rc.json` on the
+   second JDL import of any application, with or without this blueprint. Three
+   attempts to store it on the first run from the blueprint had no effect, so
+   the idempotency check of the sample script does not count that one line.
+5. The blueprint is not published to npm and has no license yet. Both are
+   yours to decide.

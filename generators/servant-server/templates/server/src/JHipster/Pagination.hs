@@ -125,7 +125,8 @@ linkHeader info request total =
       <> [link (request.page - 1) "prev" | request.page > 0]
       <> [link lastPage "last", link 0 "first"]
  where
-  totalPages = (total + request.size - 1) `div` request.size
+  pageSize = max 1 request.size
+  totalPages = (total + pageSize - 1) `div` pageSize
   lastPage = max 0 (totalPages - 1)
   others = [encodeParam name value | (name, value) <- info.query, name /= "page", name /= "size"]
   link number rel =

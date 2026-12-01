@@ -206,7 +206,7 @@ call POST /api/validated-samples "{$VALID}"
 VS_ID=$(fetch '/api/validated-samples?size=1&sort=id,desc' '.[0].id')
 call POST /api/validated-samples "{$VALID}"
 call POST /api/validated-samples '{}'
-call POST /api/validated-samples '{"requiredString":"r","uniqueCode":"C2","boundedString":"ab","patternString":"hello","boundedInteger":0,"boundedLong":1001,"boundedDecimal":-1,"boundedFloat":11,"boundedDouble":2,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z","boundedBlob":"","boundedBlobContentType":"text/plain"}'
+call POST /api/validated-samples '{"requiredString":"r","uniqueCode":"C2","boundedString":"ab","patternString":"hello","boundedInteger":-1,"boundedLong":1001,"boundedDecimal":-1,"boundedFloat":11,"boundedDouble":2,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z","boundedBlob":"","boundedBlobContentType":"text/plain"}'
 call POST /api/validated-samples '{"requiredString":"r","uniqueCode":"C3","boundedString":"abcdefghijklmnop","boundedDouble":0.5,"requiredEnum":"ENGLISH","requiredDate":"2024-01-01","requiredInstant":"2024-01-01T00:00:00Z"}'
 call PUT "/api/validated-samples/$VS_ID" "{\"id\":$VS_ID,\"requiredString\":\"\"}"
 call PATCH "/api/validated-samples/$VS_ID" "{\"id\":$VS_ID,\"boundedInteger\":1000}" 'application/merge-patch+json'

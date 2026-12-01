@@ -206,8 +206,11 @@ table `rel_<entity>__<relationship>`.
   application does.
 - Entities removed from the model keep their table and their modules. Remove
   them by hand and add a migration.
-- The `Dockerfile` and the compose files are generated but were not built in
-  the environment this blueprint was developed in, see `docs/plan.md`.
+- The `Dockerfile` and `docker/app.yml` pass `docker build --check` and
+  `docker compose config`, but the image was not built in the environment this
+  blueprint was developed in, see `docs/plan.md`.
+- The stock React client sends `0` for an empty optional number input, so an
+  optional number with `min` above 0 cannot be saved empty from that client.
 
 ## Development
 

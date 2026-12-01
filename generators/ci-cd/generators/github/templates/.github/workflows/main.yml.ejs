@@ -1,0 +1,74 @@
+name: Application CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    name: <%- baseName %> pipeline
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[ci skip]') && !contains(github.event.head_commit.message, '[skip ci]') && !contains(github.event.pull_request.title, '[skip ci]') && !contains(github.event.pull_request.title, '[ci skip]')"
+    timeout-minutes: 60
+    env:
+<%_ if (!skipClient) { _%>
+      NODE_VERSION: <%- nodeVersion %>
+<%_ } _%>
+<%_ if (locals.clientFrameworkAngular) { _%>
+      NG_CLI_ANALYTICS: false
+<%_ } _%>
+      GHC_VERSION: '<%- ghcVersion %>'
+      CABAL_VERSION: '<%- cabalVersion %>'
+      HLINT_VERSION: '<%- hlintVersion %>'
+      FOURMOLU_VERSION: '<%- fourmoluVersion %>'
+    steps:
+      - uses: <%- githubActions['actions/checkout'] %>
+      - uses: <%- githubActions['actions/setup-node'] %>
+        with:
+          node-version: <%- nodeVersion %>
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+      - name: Install HLint and Fourmolu
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/ndmitchell/hlint/releases/download/v${HLINT_VERSION}/hlint-${HLINT_VERSION}-x86_64-linux.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          cp -r "$RUNNER_TEMP/hlint-${HLINT_VERSION}/hlint" "$RUNNER_TEMP/hlint-${HLINT_VERSION}/data" "$HOME/.local/bin/"
+          curl -sSfL -o "$HOME/.local/bin/fourmolu" "https://github.com/fourmolu/fourmolu/releases/download/v${FOURMOLU_VERSION}/fourmolu-${FOURMOLU_VERSION}-linux-x86_64"
+          chmod +x "$HOME/.local/bin/fourmolu"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache Cabal store
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.local/state/cabal/store
+            ~/.cabal/store
+            ~/.cabal/packages
+            ~/.cache/cabal/packages
+          key: cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('<%- servantServerDir %>cabal.project.freeze') }}
+          restore-keys: |
+            cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Install Node.js packages
+        run: <%- nodePackageManager %> install
+      - name: Start PostgreSQL
+        run: <%- nodePackageManager %> run docker:db:up
+      - name: Configure the backend
+        run: cp <%- servantServerDir %>.env.example <%- servantServerDir %>.env
+      - name: Run backend test
+        run: <%- nodePackageManager %> run ci:backend:test
+<%_ if (!skipClient) { _%>
+      - name: Run frontend test
+        run: <%- nodePackageManager %> run ci:frontend:test
+<%_ } _%>
+<%_ if (cypressTests) { _%>
+      - name: 'E2E: Package'
+        run: <%- nodePackageManager %> run ci:e2e:package
+      - name: 'E2E: Run'
+        run: <%- nodePackageManager %> run ci:e2e:run --if-present
+        env:
+          CYPRESS_ENABLE_RECORD: <%- ciCdIntegrationsCypressDashboard %>
+          CYPRESS_PROJECT_ID: ${{ secrets.CYPRESS_PROJECT_ID }}
+          CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
+<%_ } _%>
+      - name: Stop PostgreSQL
+        if: always()
+        run: <%- nodePackageManager %> run docker:db:down

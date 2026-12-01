@@ -33,4 +33,16 @@ export default class extends BaseApplicationGenerator {
       },
     });
   }
+
+  get [BaseApplicationGenerator.PREPARING_EACH_ENTITY]() {
+    return this.asPreparingEachEntityTaskGroup({
+      // JHipster only writes the Angular authority screens for a Spring Boot backend, but the
+      // Angular user management imports them. This backend serves /api/authorities as well.
+      authorityClient({ application, entity }) {
+        if (entity.builtInAuthority) {
+          entity.skipClient = !application.clientFrameworkAngular;
+        }
+      },
+    });
+  }
 }

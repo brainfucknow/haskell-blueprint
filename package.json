@@ -2,11 +2,14 @@
   "name": "generator-jhipster-servant",
   "version": "0.0.0",
   "private": true,
-  "description": "Description for Servant",
+  "description": "JHipster blueprint that generates a Haskell Servant backend with PostgreSQL",
   "keywords": [
     "yeoman-generator",
     "jhipster-blueprint",
-    "jhipster-8"
+    "jhipster-9",
+    "haskell",
+    "servant",
+    "postgresql"
   ],
   "license": "UNLICENSED",
   "type": "module",

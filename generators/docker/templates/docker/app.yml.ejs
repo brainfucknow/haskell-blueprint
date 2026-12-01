@@ -1,4 +1,21 @@
-name: <%= baseName.toLowerCase() %>
+# The application as a container, with the PostgreSQL it needs.
+#   docker compose -f <%- dockerServicesDir %>app.yml up --build
+name: <%- baseName.toLowerCase() %>
 services:
   app:
-    build: ..
+    build:
+      context: ..
+    environment:
+      - DATABASE_URL=postgresql://<%- prodDatabaseUsername %><%- prodDatabasePassword ? ':' + prodDatabasePassword : '' %>@postgresql:5432/<%- prodDatabaseName %>
+      # A development sample. Set JWT_BASE64_SECRET to your own value for any deployment.
+      - JWT_BASE64_SECRET=${JWT_BASE64_SECRET:-<%- jwtSecretKey %>}
+      - APP_PROFILES=prod
+    # If you want to expose this port outside your dev PC,
+    # remove the "127.0.0.1:" prefix
+    ports:
+      - 127.0.0.1:<%- serverPort %>:<%- serverPort %>
+    healthcheck:
+      test: ['CMD-SHELL', "bash -c 'exec 3<>/dev/tcp/127.0.0.1/<%- serverPort %>'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

@@ -41,6 +41,7 @@ type UserApi =
     :<|> "admin" :> "users" :> Protected :> Capture "login" Text :> Get '[JSON] AdminUser
     :<|> "admin" :> "users" :> Protected :> ReqBody '[JSON] AdminUser :> Verb 'POST 201 '[JSON] (Created AdminUser)
     :<|> "admin" :> "users" :> Protected :> ReqBody '[JSON] AdminUser :> Put '[JSON] (Alerted AdminUser)
+    :<|> "admin" :> "users" :> Protected :> Capture "login" Text :> ReqBody '[JSON] AdminUser :> Put '[JSON] (Alerted AdminUser)
     :<|> "admin" :> "users" :> Protected :> Capture "login" Text :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
     :<|> "authorities" :> Protected :> Get '[JSON] [AuthorityJson]
     :<|> "authorities" :> Protected :> Capture "name" Text :> Get '[JSON] AuthorityJson
@@ -54,6 +55,7 @@ userServer =
     :<|> getUser
     :<|> createUser
     :<|> updateUser
+    :<|> (\auth _login -> updateUser auth)
     :<|> removeUser
     :<|> getAuthorities
     :<|> getAuthority
@@ -134,6 +136,8 @@ createUser auth body = do
   for_ created.email (`sendCreationMail` resetKey)
   pure (addHeader ("/api/admin/users/" <> login) (alerted "userManagement.created" login created))
 
+-- | The user is identified by the id in the body. The clients also put the
+-- login in the path, which is accepted and not used, as in the reference.
 updateUser :: AuthResult AuthUser -> AdminUser -> AppM (Alerted AdminUser)
 updateUser auth body = do
   admin <- requireAdmin auth

@@ -1,7 +1,34 @@
 # Deviations from the reference contract
 
 The contract in [`api-contract.md`](api-contract.md) wins by default. Each
-entry here is a deliberate difference with its reason.
+entry here is a deliberate difference with its reason. The clients do not
+depend on any of them: the stock Cypress suite passes.
 
-| #   | Reference behaviour | Servant backend | Reason |
-| --- | ------------------- | --------------- | ------ |
+## Stricter or more helpful than the reference
+
+| #   | Reference behaviour                                                                               | Servant backend                                                | Reason                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1   | An unknown sort property answers `500`                                                            | `400` with `error.http.400`                                    | It is a client error, and the reference only answers `500` because the query fails inside Hibernate             |
+| 2   | `PATCH` with a value that breaks a validation rule answers `500`                                  | `400` with `error.validation` and `fieldErrors`                | The reference fails late, at commit. Validating the merged entity reports the same thing as `POST` and `PUT` do |
+| 3   | `GET /api/field-samples` (an entity with `Blob` fields) answers `500`                             | `200`                                                          | Defect of the reference, see section 5.2 of the contract                                                        |
+| 4   | An entity that references itself answers `500` on every read                                      | `200`                                                          | Defect of the reference                                                                                         |
+| 5   | JSON is coerced: a number is accepted for a `String`, `1.5` for an `Integer`                      | `400`, `Failed to read request`                                | Aeson is strict about JSON types. The clients send the right types                                              |
+| 6   | `detail` of a `500` carries the SQL statement and the constraint                                  | `detail` is `Internal Server Error`, the cause goes to the log | Error bodies should not expose the schema. Status, `message` and `type` are the same                            |
+| 7   | The response to a write nests related entities as `{"id": n}` with `null` fields                  | The response is the entity as a following `GET` returns it     | One code path for reading. It is a superset of what the clients use                                             |
+| 8   | Whole `Float` and `Double` values serialise as `5.0`, large `BigDecimal` values in plain notation | Aeson's number format, which can use an exponent               | The same JSON number                                                                                            |
+
+## Simpler than the reference
+
+| #   | Reference behaviour                                                                                         | Servant backend                                                                            | Reason                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| 9   | An anonymous request to an unknown `/api` path answers `401`                                                | `404` problem JSON                                                                         | Routing runs before authentication. No client calls unknown paths                                      |
+| 10  | An anonymous request with an unreadable body answers `401`                                                  | `400`                                                                                      | Servant decodes the body before the handler checks the token. Nothing is revealed that is not public   |
+| 11  | `401` carries a `WWW-Authenticate` header                                                                   | No header                                                                                  | The clients read the status only                                                                       |
+| 12  | The inverse side of a one-to-one nests the owner (`Passport.employee`)                                      | Every inverse side is `null`                                                               | Loading inverse sides needs a query per relationship and can cycle. The stock clients do not show them |
+| 13  | The token has an `iat` claim                                                                                | No `iat`                                                                                   | Nothing reads it. `sub`, `auth`, `userId` and `exp` are the same                                       |
+| 14  | `POST /api/admin/users` returns the user without `authorities` and with `resetDate`                         | The same JSON as every other user route                                                    | One representation of a user                                                                           |
+| 15  | `/management/health` lists `diskSpace` and `ssl` components, `/management/info` has build time and git data | `db`, `ping`, `livenessState`, `readinessState`; `info` has profiles, artifact and version | The clients read `status`, `activeProfiles` and `display-ribbon-on-profiles`                           |
+| 16  | Email addresses are checked by Hibernate Validator                                                          | A simpler check: one `@`, text on both sides, no spaces                                    | The length rules are the same. Mail delivery is the real check                                         |
+| 17  | `pattern` uses `java.util.regex`                                                                            | PCRE                                                                                       | See known gaps in the README                                                                           |
+| 18  | Activation and reset mails are sent                                                                         | They are logged                                                                            | Mail delivery is outside the v1 scope                                                                  |
+| 19  | `HikariCP` validates connections, Liquibase manages the schema                                              | A resource pool and versioned SQL files                                                    | Fixed decision of the project                                                                          |

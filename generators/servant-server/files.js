@@ -26,10 +26,16 @@ const serverBlock = block => ({ path: SERVER_DIR, ...block });
 
 /** Files written once per application. */
 export const serverFiles = {
+  docker: [
+    {
+      templates: ['Dockerfile', { sourceFile: 'dockerignore', destinationFile: '.dockerignore' }],
+    },
+  ],
   project: [
     serverBlock({
       templates: [
         'cabal.project',
+        'README.md',
         { sourceFile: 'env', destinationFile: '.env.example' },
         { sourceFile: 'env', destinationFile: '.env' },
         'src/App/Info.hs',

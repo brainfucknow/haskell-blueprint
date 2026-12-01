@@ -2,18 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { defaultHelpers as helpers, result } from 'generator-jhipster/testing';
 
-const SUB_GENERATOR = 'docker';
-const BLUEPRINT_NAMESPACE = `jhipster:${SUB_GENERATOR}`;
-
 describe('SubGenerator docker of servant JHipster blueprint', () => {
   describe('run', () => {
     beforeAll(async function () {
       await helpers
-        .run(BLUEPRINT_NAMESPACE)
-        .withJHipsterConfig()
-        .withOptions({
-          ignoreNeedlesError: true,
-        })
+        .run('jhipster:docker')
+        .withJHipsterConfig({ jwtSecretKey: 'c2VjcmV0' })
+        .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
         .withConfiguredBlueprint()
         .withBlueprintConfig({});
@@ -21,6 +16,10 @@ describe('SubGenerator docker of servant JHipster blueprint', () => {
 
     it('should succeed', () => {
       expect(result.getStateSnapshot()).toMatchSnapshot();
+    });
+
+    it('writes a compose file for the application and its PostgreSQL', () => {
+      expect(result.getSnapshot('**/docker/{app,services}.yml')).toMatchSnapshot();
     });
   });
 });

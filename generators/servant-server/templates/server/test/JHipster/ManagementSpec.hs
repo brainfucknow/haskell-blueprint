@@ -37,6 +37,14 @@ spec ctx = with (pure ctx.app) $ describe "management" $ do
       Object o -> KeyMap.lookup "activeProfiles" o `shouldBe` Just (Array (pure (String "test")))
       other -> expectationFailure ("unexpected body " <> show other)
 
+  it "sets the security headers and forbids caching of API responses" $ do
+    response <- get' "/management/info" Nothing
+    liftIO $ do
+      headerOf "X-Content-Type-Options" response `shouldBe` Just "nosniff"
+      headerOf "X-Frame-Options" response `shouldBe` Just "SAMEORIGIN"
+      headerOf "Content-Security-Policy" response `shouldSatisfy` maybe False (/= "")
+      headerOf "Cache-Control" response `shouldBe` Just "no-cache, no-store, max-age=0, must-revalidate"
+
   it "answers unknown API paths with problem JSON" $ do
     response <- get' "/api/does-not-exist" Nothing
     liftIO $ do

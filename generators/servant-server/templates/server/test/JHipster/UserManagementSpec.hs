@@ -50,6 +50,7 @@ spec ctx = with (pure ctx.app) $ describe "user management" $ do
       liftIO $ case bodyOf updated of
         Object o -> KeyMap.lookup "firstName" o `shouldBe` Just (String "Changed")
         other -> expectationFailure ("unexpected body " <> show other)
+      send methodPut "/api/admin/users/managed" (Just token) (Just changed) `shouldRespondWith` 200
       send methodDelete "/api/admin/users/managed" (Just token) Nothing `shouldRespondWith` 204
       get' "/api/admin/users/managed" (Just token) `shouldRespondWith` 404
 

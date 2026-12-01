@@ -10,6 +10,8 @@ export default class extends DockerGenerator {
       // The stock generator writes docker/app.yml only for services named "app".
       addAppService({ application }) {
         application.dockerServices.push('app');
+        // The compose file of the application passes the development secret to the container.
+        application.jwtSecretKey ??= this.jhipsterConfig.jwtSecretKey;
       },
     });
   }

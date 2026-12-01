@@ -11,6 +11,9 @@
 #   APP_DIR       where to generate (default $RUNNER_TEMP or /tmp, sample-<client>)
 #   SKIP_E2E=1    stop after the hspec suite
 #   CYPRESS_BROWSER  browser passed to cypress run (default chrome)
+#   CYPRESS_DOCKER_IMAGE  run Cypress from this image (for example
+#                 cypress/included:16.0.0) instead of the local binary, for
+#                 machines that cannot download the Cypress binary
 set -euo pipefail
 
 CLIENT="${1:-angular}"
@@ -30,6 +33,10 @@ JHIPSTER="$ROOT/node_modules/.bin/jhipster"
 (cd "$ROOT" && npm link --silent > /dev/null)
 
 step() { printf '\n==> %s\n' "$*"; }
+
+if [ -n "${CYPRESS_DOCKER_IMAGE:-}" ]; then
+  export CYPRESS_INSTALL_BINARY=0
+fi
 
 step "Generating $CLIENT sample in $APP_DIR"
 rm -rf "$APP_DIR"
@@ -89,4 +96,9 @@ done
 curl -sf http://localhost:8080/management/health
 
 step "Running the stock Cypress suite"
-npx cypress run --e2e --browser "${CYPRESS_BROWSER:-chrome}"
+if [ -n "${CYPRESS_DOCKER_IMAGE:-}" ]; then
+  docker run --rm --network host -v "$APP_DIR:/e2e" -w /e2e --entrypoint cypress "$CYPRESS_DOCKER_IMAGE" \
+    run --e2e --browser "${CYPRESS_BROWSER:-chrome}"
+else
+  npx cypress run --e2e --browser "${CYPRESS_BROWSER:-chrome}"
+fi

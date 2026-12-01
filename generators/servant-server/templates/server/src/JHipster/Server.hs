@@ -22,8 +22,8 @@ import JHipster.Config (Config (..))
 import JHipster.Env (AppM, Env (..), Logger, RequestInfo (..), emptyRequestInfo, runAppM)
 import JHipster.Error (AppError (..), httpProblem, internalError, notFound, toServerError, unreadable)
 import JHipster.Static (staticApp)
-import Network.HTTP.Types (queryToQueryText, statusCode, statusMessage)
-import Network.Wai (Middleware, Request, isSecure, pathInfo, queryString, rawPathInfo, requestHeaderHost, responseStatus)
+import Network.HTTP.Types (ResponseHeaders, queryToQueryText, statusCode, statusMessage)
+import Network.Wai (Middleware, Request, isSecure, mapResponseHeaders, pathInfo, queryString, rawPathInfo, requestHeaderHost, responseStatus)
 import Servant
 import Servant.Auth.Server (JWTSettings)
 import Servant.Server.Internal.ServerError (responseServerError)
@@ -71,11 +71,32 @@ application ::
   Application
 application api env server request
   | isBackendPath (pathInfo request) =
-      problemResponses (serveWithContext api context (hoistServerWithContext api (Proxy @AppContext) (toHandler requestEnv) server)) request
-  | otherwise = staticApp env.config.staticDir request
+      (securityHeaders noStore . problemResponses) (serveWithContext api context (hoistServerWithContext api (Proxy @AppContext) (toHandler requestEnv) server)) request
+  | otherwise = securityHeaders [] (staticApp env.config.staticDir) request
  where
   requestEnv = env{request = requestInfo request}
   context = errorFormatters :. env.jwtSettings :. EmptyContext
+
+-- | The response headers the reference backend sets through Spring Security.
+securityHeaders :: ResponseHeaders -> Middleware
+securityHeaders extra inner request send = inner request (send . mapResponseHeaders addMissing)
+ where
+  addMissing present = present <> filter ((`notElem` map fst present) . fst) (extra <> always)
+  always =
+    [ ("X-Content-Type-Options", "nosniff")
+    , ("X-Frame-Options", "SAMEORIGIN")
+    , ("Referrer-Policy", "strict-origin-when-cross-origin")
+    , ("Content-Security-Policy", "default-src 'self'; frame-src 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:")
+    , ("Permissions-Policy", "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), sync-xhr=()")
+    ]
+
+-- | API responses are never cached.
+noStore :: ResponseHeaders
+noStore =
+  [ ("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate")
+  , ("Pragma", "no-cache")
+  , ("Expires", "0")
+  ]
 
 isBackendPath :: [Text] -> Bool
 isBackendPath = \case

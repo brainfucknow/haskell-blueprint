@@ -154,6 +154,7 @@ export default class extends BaseApplicationGenerator {
             'ci:e2e:package': 'npm run backend:build && npm run webapp:build',
             'ci:e2e:run': 'concurrently -k -s first -n application,e2e -c red,blue npm:ci:e2e:server:start npm:e2e:headless',
             'ci:e2e:server:start': 'npm run backend:start',
+            'ci:server:await': `echo "Waiting for server at port ${application.serverPort} to start" && wait-on -t 600000 http-get://127.0.0.1:${application.serverPort}/management/health && echo "Server at port ${application.serverPort} started"`,
           },
         });
       },

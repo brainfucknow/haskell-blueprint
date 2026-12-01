@@ -27,7 +27,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
 import Database.Esqueleto.Experimental (OrderBy, PersistField, SqlExpr, Value, asc, desc)
 import JHipster.Env (AppM, Env (..), RequestInfo (..))
-import JHipster.Error (AppError, badRequestAlert)
+import JHipster.Error (AppError, httpProblem)
 import Network.HTTP.Types.URI (encodePathSegmentsRelative)
 import Servant (Header, Headers, QueryParam, QueryParams, addHeader)
 
@@ -103,7 +103,7 @@ resolveSort entityName resolve = traverse resolveOne
  where
   resolveOne sort = case resolve sort.property of
     Just column -> Right (column sort.direction)
-    Nothing -> Left (badRequestAlert entityName "invalidsort" ("Unknown sort property " <> sort.property))
+    Nothing -> Left (httpProblem 400 "Bad Request" ("Unknown sort property " <> sort.property <> " of " <> entityName))
 
 order :: (PersistField a) => SqlExpr (Value a) -> Direction -> SqlExpr OrderBy
 order column = \case

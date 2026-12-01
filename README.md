@@ -248,3 +248,7 @@ Layout of the blueprint:
 | `docker`           | side by side | adds the application to `docker/app.yml`                                    |
 | `ci-cd:github`     | side by side | GitHub Actions workflow with GHC and Cabal                                  |
 | `ci-cd:<other>`    | side by side | stops generation                                                            |
+
+## License
+
+Apache-2.0, the license of JHipster and its official blueprints. See [`LICENSE.txt`](LICENSE.txt).

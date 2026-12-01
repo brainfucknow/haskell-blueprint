@@ -11,7 +11,7 @@
     "servant",
     "postgresql"
   ],
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "jhipster-servant": "cli/cli.cjs"

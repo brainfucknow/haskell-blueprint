@@ -137,5 +137,5 @@ None of these changes scope, so work continues. They are listed for review.
    second JDL import of any application, with or without this blueprint. Three
    attempts to store it on the first run from the blueprint had no effect, so
    the idempotency check of the sample script does not count that one line.
-5. The blueprint is not published to npm and has no license yet. Both are
-   yours to decide.
+5. The blueprint is not published to npm. It is licensed under Apache-2.0,
+   like JHipster and its official blueprints.

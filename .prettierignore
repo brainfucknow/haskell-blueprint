@@ -5,3 +5,4 @@ package-lock.json
 # blueprint rules:
 generators/**/templates/**/
 docs/api-contract-recording.txt
+LICENSE.txt

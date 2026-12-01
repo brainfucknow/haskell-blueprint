@@ -12,6 +12,7 @@
     "postgresql"
   ],
   "license": "Apache-2.0",
+  "author": "LLM",
   "type": "module",
   "bin": {
     "jhipster-servant": "cli/cli.cjs"

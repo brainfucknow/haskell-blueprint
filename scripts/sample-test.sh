@@ -11,6 +11,8 @@
 #   APP_DIR       where to generate (default $RUNNER_TEMP or /tmp, sample-<client>)
 #   SKIP_E2E=1    stop after the hspec suite
 #   CYPRESS_BROWSER  browser passed to cypress run (default chrome)
+#   NPM_MIN_RELEASE_AGE_DAYS  only install npm package versions that are at
+#                 least this many days old (default 3, 0 turns it off)
 #   CYPRESS_DOCKER_IMAGE  run Cypress from this image (for example
 #                 cypress/included:16.0.0) instead of the local binary, for
 #                 machines that cannot download the Cypress binary
@@ -36,6 +38,24 @@ step() { printf '\n==> %s\n' "$*"; }
 
 if [ -n "${CYPRESS_DOCKER_IMAGE:-}" ]; then
   export CYPRESS_INSTALL_BINARY=0
+fi
+
+# The generated application has no lockfile yet, so npm resolves every
+# transitive dependency to the newest version that exists right now. A cutoff
+# keeps a version published minutes ago out of the run: its tarball may not be
+# served yet, and nobody has had time to notice if it is broken or malicious.
+# `before` is used because every npm version understands it.
+MIN_AGE_DAYS="${NPM_MIN_RELEASE_AGE_DAYS:-3}"
+case "$MIN_AGE_DAYS" in '' | *[!0-9]*)
+  echo "NPM_MIN_RELEASE_AGE_DAYS must be a whole number of days, got: $MIN_AGE_DAYS" >&2
+  exit 2
+  ;;
+esac
+if [ "$MIN_AGE_DAYS" != "0" ]; then
+  # Computed with Node, which the script needs anyway: GNU and BSD date disagree on relative dates.
+  NPM_CONFIG_BEFORE="$(node -e 'console.log(new Date(Date.now() - Number(process.argv[1]) * 86400000).toISOString())' "$MIN_AGE_DAYS")"
+  export NPM_CONFIG_BEFORE
+  echo "npm installs only versions published before $NPM_CONFIG_BEFORE"
 fi
 
 step "Generating $CLIENT sample in $APP_DIR"

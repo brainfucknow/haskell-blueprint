@@ -46,8 +46,14 @@ fi
 # served yet, and nobody has had time to notice if it is broken or malicious.
 # `before` is used because every npm version understands it.
 MIN_AGE_DAYS="${NPM_MIN_RELEASE_AGE_DAYS:-3}"
+case "$MIN_AGE_DAYS" in '' | *[!0-9]*)
+  echo "NPM_MIN_RELEASE_AGE_DAYS must be a whole number of days, got: $MIN_AGE_DAYS" >&2
+  exit 2
+  ;;
+esac
 if [ "$MIN_AGE_DAYS" != "0" ]; then
-  NPM_CONFIG_BEFORE="$(date -u -d "$MIN_AGE_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)"
+  # Computed with Node, which the script needs anyway: GNU and BSD date disagree on relative dates.
+  NPM_CONFIG_BEFORE="$(node -e 'console.log(new Date(Date.now() - Number(process.argv[1]) * 86400000).toISOString())' "$MIN_AGE_DAYS")"
   export NPM_CONFIG_BEFORE
   echo "npm installs only versions published before $NPM_CONFIG_BEFORE"
 fi

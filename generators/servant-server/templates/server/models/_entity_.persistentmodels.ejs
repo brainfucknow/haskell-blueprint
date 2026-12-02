@@ -1,0 +1,17 @@
+-- Entity <%- hs.type %>. The table is created by the files under migrations/.
+<%- hs.type %> sql=<%- hs.table %>
+<%_ for (const field of hs.fields) { _%>
+    <%- field.jsonName %> <%- field.hsType %><%- field.required ? '' : ' Maybe' %> sql=<%- field.column %>
+<%_ } _%>
+<%_ for (const rel of hs.toOne) { _%>
+    <%- rel.modelField %> <%- rel.other.type %>Id<%- rel.required ? '' : ' Maybe' %> sql=<%- rel.column %>
+<%_ } _%>
+    deriving Eq Show
+<%_ for (const rel of hs.toMany) { _%>
+
+<%- rel.linkType %> sql=<%- rel.linkTable %>
+    ownerId <%- hs.type %>Id sql=<%- rel.ownerColumn %>
+    otherId <%- rel.other.type %>Id sql=<%- rel.otherColumn %>
+    Primary ownerId otherId
+    deriving Eq Show
+<%_ } _%>

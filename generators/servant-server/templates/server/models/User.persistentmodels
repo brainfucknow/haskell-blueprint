@@ -1,0 +1,30 @@
+-- The built-in users and authorities of a JHipster application.
+User sql=jhi_user
+    login Text sql=login
+    passwordHash Text sql=password_hash
+    firstName Text Maybe sql=first_name
+    lastName Text Maybe sql=last_name
+    email Text Maybe sql=email
+    imageUrl Text Maybe sql=image_url
+    activated Bool sql=activated
+    langKey Text Maybe sql=lang_key
+    activationKey Text Maybe sql=activation_key
+    resetKey Text Maybe sql=reset_key
+    createdBy Text sql=created_by
+    createdDate UTCTime Maybe sql=created_date
+    resetDate UTCTime Maybe sql=reset_date
+    lastModifiedBy Text Maybe sql=last_modified_by
+    lastModifiedDate UTCTime Maybe sql=last_modified_date
+    UniqueUserLogin login
+    deriving Eq Show
+
+Authority sql=jhi_authority
+    name Text sql=name
+    Primary name
+    deriving Eq Show
+
+UserAuthority sql=jhi_user_authority
+    userId UserId sql=user_id
+    authorityName AuthorityId sql=authority_name
+    Primary userId authorityName
+    deriving Eq Show

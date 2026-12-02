@@ -1,0 +1,22 @@
+# The application as a container, with the PostgreSQL it needs.
+#   JWT_BASE64_SECRET=... INITIAL_ADMIN_PASSWORD=... docker compose -f <%- dockerServicesDir %>app.yml up --build
+# It runs with the prod profile: no default accounts, and the signing secret has to be given.
+name: <%- baseName.toLowerCase() %>
+services:
+  app:
+    build:
+      context: ..
+    environment:
+      - DATABASE_URL=postgresql://<%- encodeURIComponent(prodDatabaseUsername) %><%- prodDatabasePassword ? ':' + encodeURIComponent(prodDatabasePassword) : '' %>@postgresql:5432/<%- prodDatabaseName %>
+      - JWT_BASE64_SECRET=${JWT_BASE64_SECRET:?Set JWT_BASE64_SECRET, for example with openssl rand -base64 64}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-}
+      - APP_PROFILES=prod
+    # If you want to expose this port outside your dev PC,
+    # remove the "127.0.0.1:" prefix
+    ports:
+      - 127.0.0.1:<%- serverPort %>:<%- serverPort %>
+    healthcheck:
+      test: ['CMD-SHELL', "bash -c 'exec 3<>/dev/tcp/127.0.0.1/<%- serverPort %>'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

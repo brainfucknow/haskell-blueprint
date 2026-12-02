@@ -1,0 +1,77 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SubGenerator docker of servant JHipster blueprint > run > should succeed 1`] = `
+{
+  ".yo-rc.json": {
+    "stateCleared": "modified",
+  },
+  "docker/app.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/postgresql.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/prometheus/prometheus.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/services.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/sonar.yml": {
+    "stateCleared": "modified",
+  },
+  "package.json": {
+    "stateCleared": "modified",
+  },
+}
+`;
+
+exports[`SubGenerator docker of servant JHipster blueprint > run > writes a compose file for the application and its PostgreSQL 1`] = `
+{
+  "docker/app.yml": {
+    "contents": "# The application as a container, with the PostgreSQL it needs.
+#   JWT_BASE64_SECRET=... INITIAL_ADMIN_PASSWORD=... docker compose -f docker/app.yml up --build
+# It runs with the prod profile: no default accounts, and the signing secret has to be given.
+name: jhipster
+services:
+  app:
+    build:
+      context: ..
+    environment:
+      - DATABASE_URL=postgresql://jhipster@postgresql:5432/jhipster
+      - JWT_BASE64_SECRET=\${JWT_BASE64_SECRET:?Set JWT_BASE64_SECRET, for
+        example with openssl rand -base64 64}
+      - INITIAL_ADMIN_PASSWORD=\${INITIAL_ADMIN_PASSWORD:-}
+      - APP_PROFILES=prod
+    ports:
+      - 127.0.0.1:8080:8080
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      postgresql:
+        condition: service_healthy
+  postgresql:
+    extends:
+      file: ./postgresql.yml
+      service: postgresql
+",
+    "stateCleared": "modified",
+  },
+  "docker/services.yml": {
+    "contents": "# This configuration is intended for development purpose, it's **your** responsibility to harden it for production
+name: jhipster
+services:
+  postgresql:
+    extends:
+      file: ./postgresql.yml
+      service: postgresql
+",
+    "stateCleared": "modified",
+  },
+}
+`;

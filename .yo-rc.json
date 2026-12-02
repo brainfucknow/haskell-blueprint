@@ -1,0 +1,56 @@
+{
+  "generator-jhipster": {
+    "additionalSubGenerators": "servant-server,server:bootstrap,ci-cd:github,ci-cd:jenkins,ci-cd:gitlab,ci-cd:azure,ci-cd:travis,ci-cd:circle",
+    "baseName": "servant",
+    "cli": true,
+    "cliName": "jhipster-servant",
+    "creationTimestamp": 1796104960401,
+    "defaultCommand": "generate-blueprint",
+    "dynamic": false,
+    "entities": [],
+    "generators": {
+      "docker": {
+        "command": false,
+        "priorities": ["preparing", "writing"],
+        "sbs": true,
+        "written": true
+      },
+      "servant-server": {
+        "command": false,
+        "priorities": [
+          "initializing",
+          "configuring",
+          "composing",
+          "loading",
+          "preparing",
+          "preparingEachEntity",
+          "preparingEachEntityField",
+          "preparingEachEntityRelationship",
+          "postPreparingEachEntity",
+          "writing",
+          "writingEntities",
+          "postWriting",
+          "postWritingEntities",
+          "end"
+        ],
+        "sbs": null,
+        "written": true
+      },
+      "server": {
+        "command": false,
+        "priorities": ["composing"],
+        "sbs": false,
+        "written": true
+      }
+    },
+    "githubRepository": "brainfucknow/haskell-blueprint",
+    "githubWorkflows": true,
+    "javascriptBlueprint": true,
+    "jhipsterVersion": "9.4.0",
+    "js": true,
+    "localBlueprint": false,
+    "sampleWritten": true,
+    "skipCommitHook": true,
+    "subGenerators": ["server", "docker"]
+  }
+}

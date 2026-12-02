@@ -1,0 +1,62 @@
+<%_
+const imports = [];
+const members = [...hs.fields, ...hs.toOne, ...hs.toMany];
+const wrappers = [...new Set(hs.fields.filter(f => f.wrapper).flatMap(f => [`${f.wrapper.type} (..)`, f.wrapper.unwrap]))];
+const jhTypes = [...wrappers, ...(hs.hsTypes.has('Duration') ? ['Duration'] : []), ...(hs.toOne.length + hs.toMany.length > 0 ? ['Ref'] : [])];
+for (const e of hs.enums) imports.push(`import App.Enum.${e.type} (${e.type})`);
+imports.push('import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:?), (.=))');
+if (hs.hsTypes.has('ByteString')) imports.push('import Data.ByteString (ByteString)');
+imports.push(`import Data.Int (${hs.hsTypes.has('Int32') ? 'Int32, ' : ''}Int64)`);
+if (hs.hsTypes.has('Scientific')) imports.push('import Data.Scientific (Scientific)');
+if (hs.hsTypes.has('Text')) imports.push('import Data.Text (Text)');
+const timeTypes = ['Day', 'TimeOfDay', 'UTCTime'].filter(t => hs.hsTypes.has(t));
+if (timeTypes.length > 0) imports.push(`import Data.Time (${timeTypes.join(', ')})`);
+if (hs.hsTypes.has('UUID')) imports.push('import Data.UUID (UUID)');
+if (jhTypes.length > 0) imports.push(`import JHipster.Types (${importNames(jhTypes)})`);
+const readField = f => (f.wrapper ? `(fmap ${f.wrapper.unwrap} <$> o .:? "${f.jsonName}")` : `o .:? "${f.jsonName}"`);
+const writeField = f => (f.wrapper ? `fmap ${f.wrapper.type} x.${f.name}` : `x.${f.name}`);
+_%>
+-- | What the REST resource of <%- hs.type %> exchanges. Related entities are
+-- reduced to their id and the field chosen to display them.
+module App.Service.Dto.<%- hs.dto %>
+  ( <%- hs.dto %> (..)
+  ) where
+
+<%- imports.join('\n') %>
+
+data <%- hs.dto %> = <%- hs.dto %>
+  { id :: Maybe Int64
+<%_ for (const f of hs.fields) { _%>
+  , <%- f.name %> :: Maybe <%- f.hsType %>
+<%_ } _%>
+<%_ for (const r of hs.toOne) { _%>
+  , <%- r.name %> :: Maybe Ref
+<%_ } _%>
+<%_ for (const r of hs.toMany) { _%>
+  , <%- r.name %> :: Maybe [Ref]
+<%_ } _%>
+  }
+  deriving (Eq, Show)
+
+instance FromJSON <%- hs.dto %> where
+  parseJSON = withObject "<%- hs.dto %>" $ \o ->
+    <%- hs.dto %>
+      <$> o .:? "id"
+<%_ for (const f of hs.fields) { _%>
+      <*> <%- readField(f) %>
+<%_ } _%>
+<%_ for (const r of [...hs.toOne, ...hs.toMany]) { _%>
+      <*> o .:? "<%- r.jsonName %>"
+<%_ } _%>
+
+instance ToJSON <%- hs.dto %> where
+  toJSON x =
+    object
+      [ "id" .= x.id
+<%_ for (const f of hs.fields) { _%>
+      , "<%- f.jsonName %>" .= <%- writeField(f) %>
+<%_ } _%>
+<%_ for (const r of [...hs.toOne, ...hs.toMany]) { _%>
+      , "<%- r.jsonName %>" .= x.<%- r.name %>
+<%_ } _%>
+      ]

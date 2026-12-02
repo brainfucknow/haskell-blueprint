@@ -1,0 +1,15 @@
+# Fourmolu owns layout. HLint runs with its default hints.
+# The extensions mirror default-extensions in the cabal file.
+- arguments:
+    - -XDataKinds
+    - -XDerivingVia
+    - -XDuplicateRecordFields
+    - -XLambdaCase
+    - -XNoFieldSelectors
+    - -XOverloadedRecordDot
+    - -XOverloadedStrings
+    - -XPartialTypeSignatures
+    - -XPatternSynonyms
+
+# Esqueleto's `on` is the join condition, not Data.Function.on.
+- ignore: { name: Use on once }

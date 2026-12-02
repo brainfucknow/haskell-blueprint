@@ -1,0 +1,198 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SubGenerator server of servant JHipster blueprint > run > should succeed 1`] = `
+{
+  ".dockerignore": {
+    "stateCleared": "modified",
+  },
+  ".editorconfig": {
+    "stateCleared": "modified",
+  },
+  ".gitattributes": {
+    "stateCleared": "modified",
+  },
+  ".gitignore": {
+    "stateCleared": "modified",
+  },
+  ".husky/pre-commit": {
+    "stateCleared": "modified",
+  },
+  ".lintstagedrc.cjs": {
+    "stateCleared": "modified",
+  },
+  ".prettierignore": {
+    "stateCleared": "modified",
+  },
+  ".prettierrc": {
+    "stateCleared": "modified",
+  },
+  ".yo-rc.json": {
+    "stateCleared": "modified",
+  },
+  "Dockerfile": {
+    "stateCleared": "modified",
+  },
+  "README.md": {
+    "stateCleared": "modified",
+  },
+  "docker/app.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/postgresql.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/prometheus/prometheus.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/services.yml": {
+    "stateCleared": "modified",
+  },
+  "docker/sonar.yml": {
+    "stateCleared": "modified",
+  },
+  "package.json": {
+    "stateCleared": "modified",
+  },
+  "server/.env": {
+    "stateCleared": "modified",
+  },
+  "server/.env.example": {
+    "stateCleared": "modified",
+  },
+  "server/.gitignore": {
+    "stateCleared": "modified",
+  },
+  "server/.hlint.yaml": {
+    "stateCleared": "modified",
+  },
+  "server/README.md": {
+    "stateCleared": "modified",
+  },
+  "server/app/Main.hs": {
+    "stateCleared": "modified",
+  },
+  "server/cabal.project": {
+    "stateCleared": "modified",
+  },
+  "server/cabal.project.freeze": {
+    "stateCleared": "modified",
+  },
+  "server/fourmolu.yaml": {
+    "stateCleared": "modified",
+  },
+  "server/jhipster.cabal": {
+    "stateCleared": "modified",
+  },
+  "server/migrations/00000000000000_initial_schema.sql": {
+    "stateCleared": "modified",
+  },
+  "server/migrations/dev/00000000000001_default_accounts.sql": {
+    "stateCleared": "modified",
+  },
+  "server/migrations/dev/index.txt": {
+    "stateCleared": "modified",
+  },
+  "server/migrations/index.txt": {
+    "stateCleared": "modified",
+  },
+  "server/models/User.persistentmodels": {
+    "stateCleared": "modified",
+  },
+  "server/src/App/Api.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/App/Info.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/App/Model.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Account.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Auth.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Config.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Enum.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Env.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Error.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Mail.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Management.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Migration.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Orphans.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Pagination.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Rest.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Server.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Static.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Types.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/User/Repository.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/User/Types.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/UserManagement.hs": {
+    "stateCleared": "modified",
+  },
+  "server/src/JHipster/Validation.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/AccountSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/ManagementSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/MigrationSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/PaginationSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/TypesSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/UserManagementSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/JHipster/ValidationSpec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/Spec.hs": {
+    "stateCleared": "modified",
+  },
+  "server/test/TestSupport.hs": {
+    "stateCleared": "modified",
+  },
+  "sonar-project.properties": {
+    "stateCleared": "modified",
+  },
+}
+`;

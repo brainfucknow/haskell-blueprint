@@ -1,0 +1,195 @@
+<%_
+const fn = hs.functions;
+const hasToOne = hs.toOne.length > 0;
+const hasToMany = hs.toMany.length > 0;
+const columnTypes = [`SqlExpr (Entity ${hs.type})`, ...hs.toOne.map(r => `SqlExpr (Maybe (Entity ${r.other.type}))`)];
+const rowTypes = [`Entity ${hs.type}`, ...hs.toOne.map(r => `Maybe (Entity ${r.other.type})`)];
+const refImports = new Map();
+for (const r of [...hs.toOne, ...hs.toMany]) {
+  if (r.other.refModule === `App.Domain.${hs.type}`) continue;
+  refImports.set(r.other.refModule, r.other.refFunction);
+}
+const selfRef = [...hs.toOne, ...hs.toMany].some(r => r.other.refModule === `App.Domain.${hs.type}`);
+const imports = [];
+for (const [module, name] of refImports) if (module.startsWith('App.')) imports.push(`import ${module} (${name})`);
+imports.push(`import App.Domain.${hs.type} (${importNames([`${hs.json} (..)`, fn.fromRow, ...(selfRef ? [fn.ref] : [])])})`);
+imports.push('import App.Model');
+imports.push('import Data.Foldable (for_)');
+imports.push('import Data.Int (Int64)');
+if (hasToMany) imports.push('import Data.Map.Strict qualified as Map');
+imports.push(`import Data.Maybe (${hasToMany ? 'fromMaybe, ' : ''}listToMaybe)`);
+imports.push('import Data.Text (Text)');
+imports.push('import Database.Esqueleto.Experimental');
+imports.push('import JHipster.Env (DB)');
+imports.push('import JHipster.Pagination (Direction, Page (..), PageRequest (..), order, pageOffset)');
+if (hasToMany) imports.push('import JHipster.Types (Ref, refKey)');
+for (const [module, name] of refImports) if (!module.startsWith('App.')) imports.push(`import ${module} (${name})`);
+imports.sort((a, b) => { const l = a.split(' ')[1], r = b.split(' ')[1]; return l < r ? -1 : l > r ? 1 : 0; });
+const joinPattern = index => ['self', ...hs.toOne.slice(0, index + 1).map((r, i) => (i === index ? r.variable : '_'))].join(' :& ');
+_%>
+-- | Queries for <%- hs.type %>.
+module App.Repository.<%- hs.type %>
+  ( Columns
+  , <%- fn.delete %>
+  , <%- fn.find %>
+  , <%- fn.findAll %>
+  , <%- fn.insert %>
+  , <%- fn.replace %>
+  , <%- fn.sortColumn %>
+  ) where
+
+<%- imports.join('\n') %>
+
+-- | What a query selects: the row<%- hasToOne ? ' and the rows its to-one relationships point at' : '' %>.
+<%_ if (hasToOne) { _%>
+type Columns =
+<%_ columnTypes.forEach((type, index) => { _%>
+  <%- index === 0 ? '(' : ',' %> <%- type %>
+<%_ }) _%>
+  )
+<%_ } else { _%>
+type Columns = <%- columnTypes[0] %>
+<%_ } _%>
+
+type Row = <%- hs.tuple(rowTypes) %>
+
+joined :: SqlQuery Columns
+<%_ if (hasToOne) { _%>
+joined = do
+  (<%- ['self', ...hs.toOne.map(r => r.variable)].join(' :& ') %>) <-
+    from $
+      table @<%- hs.type %>
+<%_ hs.toOne.forEach((r, index) => { _%>
+        `leftJoin` table @<%- r.other.type %>
+          `on` (\(<%- joinPattern(index) %>) -> <%- r.required ? `just (self ^. ${r.entityField})` : `self ^. ${r.entityField}` %> ==. <%- r.variable %> ?. <%- r.other.type %>Id)
+<%_ }) _%>
+  pure (<%- hs.variables.join(', ') %>)
+<%_ } else { _%>
+joined = from (table @<%- hs.type %>)
+<%_ } _%>
+
+-- | The properties a list can be sorted by.
+<%- fn.sortColumn %> :: Text -> Maybe (Direction -> Columns -> SqlExpr OrderBy)
+<%- fn.sortColumn %> = \case
+  "id" -> Just (\direction <%- hs.pattern('self') %> -> order (self ^. <%- hs.type %>Id) direction)
+<%_ for (const f of hs.fields.filter(f => f.sortable)) { _%>
+  "<%- f.jsonName %>" -> Just (\direction <%- hs.pattern('self') %> -> order (self ^. <%- f.entityField %>) direction)
+<%_ } _%>
+<%_ for (const r of hs.toOne) { _%>
+  "<%- r.jsonName %>.id" -> Just (\direction <%- hs.pattern('self') %> -> order (self ^. <%- r.entityField %>) direction)
+<%_ if (r.displayField) { _%>
+  "<%- r.jsonName %>.<%- r.displayField %>" -> Just (\direction <%- hs.pattern(r.variable) %> -> order (<%- r.variable %> ?. <%- r.displayEntityField %>) direction)
+<%_ } _%>
+<%_ } _%>
+  _ -> Nothing
+
+toJson :: Row -> <%- hs.json %>
+<%_ if (hasToOne) { _%>
+toJson (<%- hs.variables.join(', ') %>) =
+  (<%- fn.fromRow %> self)
+<%_ hs.toOne.forEach((r, index) => { _%>
+    <%- index === 0 ? '{' : ',' %> <%- r.name %> = <%- r.other.refFunction %> <$> <%- r.variable %>
+<%_ }) _%>
+    }
+<%_ } else { _%>
+toJson = <%- fn.fromRow %>
+<%_ } _%>
+<%_ if (hasToMany) { _%>
+
+-- | Loads the many-to-many relationships of the rows with one query each.
+withCollections :: [Row] -> DB [<%- hs.json %>]
+withCollections rows = do
+  let keys = [entityKey self | <%- hs.pattern('self') %> <- rows]
+<%_ for (const r of hs.toMany) { _%>
+  <%- r.name %>Links <- select $ do
+    (link :& other) <-
+      from $
+        table @<%- r.linkType %>
+          `innerJoin` table @<%- r.other.type %>
+            `on` (\(link :& other) -> link ^. <%- r.linkType %>OtherId ==. other ^. <%- r.other.type %>Id)
+    where_ (link ^. <%- r.linkType %>OwnerId `in_` valList keys)
+    orderBy [asc (other ^. <%- r.other.type %>Id)]
+    pure (link ^. <%- r.linkType %>OwnerId, other)
+  let <%- r.name %>Of = Map.fromListWith (flip (<>)) [(owner, [<%- r.other.refFunction %> other]) | (Value owner, other) <- <%- r.name %>Links]
+<%_ } _%>
+  pure
+    [ (toJson row)
+<%_ hs.toMany.forEach((r, index) => { _%>
+        <%- index === 0 ? '{' : ',' %> <%- r.name %> = Just (Map.findWithDefault [] (entityKey self) <%- r.name %>Of)
+<%_ }) _%>
+        }
+    | row@<%- hs.pattern('self') %> <- rows
+    ]
+<%_ } _%>
+
+-- | Without a page request the whole table is returned.<%- hasToMany ? ' Many-to-many\n-- relationships are only loaded when @eager@ is set.' : '' %>
+<%- fn.findAll %> :: [Columns -> SqlExpr OrderBy] -> Maybe PageRequest -> Bool -> DB (Page <%- hs.json %>)
+<%- fn.findAll %> ordering page <%- hasToMany ? 'eager' : '_' %> = do
+  rows <- select $ do
+    columns@<%- hs.pattern('self') %> <- joined
+    orderBy (map ($ columns) ordering <> [asc (self ^. <%- hs.type %>Id)])
+    for_ page $ \request -> limit request.size >> offset (pageOffset request)
+    pure columns
+  total <- case page of
+    Nothing -> pure (fromIntegral (length rows))
+    Just _ -> maybe 0 unValue . listToMaybe <$> select (from (table @<%- hs.type %>) >> pure countRows)
+<%_ if (hasToMany) { _%>
+  items <- if eager then withCollections rows else pure (map toJson rows)
+  pure Page{items, total}
+<%_ } else { _%>
+  pure Page{items = map toJson rows, total}
+<%_ } _%>
+
+<%- fn.find %> :: Int64 -> DB (Maybe <%- hs.json %>)
+<%- fn.find %> key = do
+  rows <- select $ do
+    columns@<%- hs.pattern('self') %> <- joined
+    where_ (self ^. <%- hs.type %>Id ==. val (toSqlKey key))
+    pure columns
+<%_ if (hasToMany) { _%>
+  listToMaybe <$> withCollections rows
+<%_ } else { _%>
+  pure (toJson <$> listToMaybe rows)
+<%_ } _%>
+<%_ for (const r of hs.toMany) { _%>
+
+<%- r.setter %> :: <%- hs.type %>Id -> [Ref] -> DB ()
+<%- r.setter %> owner refs = do
+  delete $ do
+    link <- from (table @<%- r.linkType %>)
+    where_ (link ^. <%- r.linkType %>OwnerId ==. val owner)
+  insertMany_ [<%- r.linkType %> owner other | other <- Map.keys (Map.fromList [(refKey ref, ()) | ref <- refs])]
+<%_ } _%>
+
+-- | Stores a new row<%- hasToMany ? ' and the many-to-many relationships of the JSON' : '' %>. Returns the id.
+<%- fn.insert %> :: <%- hs.type %> -> <%- hs.json %> -> DB Int64
+<%- fn.insert %> row <%- hasToMany ? 'json' : '_' %> = do
+  key <- insert row
+<%_ for (const r of hs.toMany) { _%>
+  <%- r.setter %> key (fromMaybe [] json.<%- r.name %>)
+<%_ } _%>
+  pure (fromSqlKey key)
+
+-- | Replaces every column<%- hasToMany ? ' and every many-to-many relationship' : '' %> of an existing row.
+<%- fn.replace %> :: Int64 -> <%- hs.type %> -> <%- hs.json %> -> DB ()
+<%_ if (hasToMany) { _%>
+<%- fn.replace %> key row json = do
+  replace (toSqlKey key) row
+<%_ for (const r of hs.toMany) { _%>
+  <%- r.setter %> (toSqlKey key) (fromMaybe [] json.<%- r.name %>)
+<%_ } _%>
+<%_ } else { _%>
+<%- fn.replace %> key row _ = replace (toSqlKey key) row
+<%_ } _%>
+
+-- | Deleting an id that does not exist is not an error.
+<%- fn.delete %> :: Int64 -> DB ()
+<%_ if (hasToMany) { _%>
+<%- fn.delete %> key = do
+<%_ for (const r of hs.toMany) { _%>
+  <%- r.setter %> (toSqlKey key) []
+<%_ } _%>
+  deleteKey (toSqlKey key :: <%- hs.type %>Id)
+<%_ } else { _%>
+<%- fn.delete %> key = deleteKey (toSqlKey key :: <%- hs.type %>Id)
+<%_ } _%>

@@ -1,0 +1,5 @@
+# Migrations in the order they are applied. One file name per line.
+# The backend applies missing ones at startup and never reruns a file.
+# Do not edit or reorder files that have been applied to a database.
+00000000000000_initial_schema.sql
+# jhipster-needle-migration-add-file - JHipster will add generated migrations here

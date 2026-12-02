@@ -1,0 +1,42 @@
+# Builds the client and the backend, then assembles a small runtime image.
+#   docker build -t <%- dasherizedBaseName %> .
+<%_ if (!skipClient) { _%>
+
+FROM node:<%- nodeVersion %>-bookworm-slim AS client
+WORKDIR /app
+COPY package.json package-lock.json* .npmrc* ./
+RUN npm ci --no-audit --no-fund --ignore-scripts
+COPY . .
+RUN npm run webapp:prod
+<%_ } _%>
+
+FROM haskell:<%- ghcVersion %>-slim-bookworm AS backend
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq-dev pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/server
+# Dependencies first: this layer is reused until the cabal or freeze file changes.
+COPY server/cabal.project server/cabal.project.freeze server/<%- dasherizedBaseName %>.cabal ./
+RUN cabal update && cabal build --only-dependencies exe:<%- dasherizedBaseName %>
+COPY server/ ./
+RUN cabal build exe:<%- dasherizedBaseName %> \
+    && cp "$(cabal list-bin exe:<%- dasherizedBaseName %>)" /usr/local/bin/<%- dasherizedBaseName %>
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libgmp10 libpq5 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --home-dir /app app
+WORKDIR /app
+COPY --from=backend /usr/local/bin/<%- dasherizedBaseName %> /usr/local/bin/<%- dasherizedBaseName %>
+COPY server/migrations ./migrations
+<%_ if (!skipClient) { _%>
+COPY --from=client /app/<%- clientDistDir %> ./static
+<%_ } _%>
+ENV PORT=<%- serverPort %> \
+    STATIC_DIR=/app/static \
+    MIGRATIONS_DIR=/app/migrations \
+    APP_PROFILES=prod
+USER app
+EXPOSE <%- serverPort %>
+CMD ["<%- dasherizedBaseName %>"]

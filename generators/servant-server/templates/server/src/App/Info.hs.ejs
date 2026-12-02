@@ -1,0 +1,25 @@
+-- | Names derived from the application's base name.
+module App.Info
+  ( AlertHeader
+  , ParamsHeader
+  , alertPrefix
+  , appName
+  , appVersion
+  ) where
+
+import Data.Text (Text)
+
+-- | Header the clients read the alert translation key from.
+type AlertHeader = "X-<%- frontendAppName %>-alert"
+
+type ParamsHeader = "X-<%- frontendAppName %>-params"
+
+appName :: Text
+appName = "<%- baseName %>"
+
+appVersion :: Text
+appVersion = "0.0.1"
+
+-- | Prefix of entity alert keys, @<%- frontendAppName %>.department.created@.
+alertPrefix :: Text
+alertPrefix = "<%- frontendAppName %>"

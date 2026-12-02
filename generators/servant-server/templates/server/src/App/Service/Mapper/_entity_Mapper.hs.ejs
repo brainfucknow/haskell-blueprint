@@ -1,0 +1,39 @@
+<%_
+const hasRelationships = hs.toOne.length + hs.toMany.length > 0;
+const picked = r => `pickRef [${r.displayField ? `"${r.displayField}"` : ''}]`;
+_%>
+-- | Maps between <%- hs.json %> and <%- hs.dto %>.
+module App.Service.Mapper.<%- hs.type %>Mapper
+  ( toDto
+  , toEntity
+  ) where
+
+import App.Domain.<%- hs.type %> (<%- hs.json %> (..))
+import App.Service.Dto.<%- hs.dto %> (<%- hs.dto %> (..))
+<%_ if (hasRelationships) { _%>
+import JHipster.Types (pickRef)
+<%_ } _%>
+
+toDto :: <%- hs.json %> -> <%- hs.dto %>
+toDto entity =
+  <%- hs.dto %>
+    { id = entity.id
+<%_ for (const f of hs.fields) { _%>
+    , <%- f.name %> = entity.<%- f.name %>
+<%_ } _%>
+<%_ for (const r of hs.toOne) { _%>
+    , <%- r.name %> = <%- picked(r) %> <$> entity.<%- r.name %>
+<%_ } _%>
+<%_ for (const r of hs.toMany) { _%>
+    , <%- r.name %> = map (<%- picked(r) %>) <$> entity.<%- r.name %>
+<%_ } _%>
+    }
+
+toEntity :: <%- hs.dto %> -> <%- hs.json %>
+toEntity dto =
+  <%- hs.json %>
+    { id = dto.id
+<%_ for (const m of [...hs.fields, ...hs.toOne, ...hs.toMany]) { _%>
+    , <%- m.name %> = dto.<%- m.name %>
+<%_ } _%>
+    }

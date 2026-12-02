@@ -1,0 +1,57 @@
+{
+  "name": "generator-jhipster-servant",
+  "version": "0.0.0",
+  "private": true,
+  "description": "JHipster blueprint that generates a Haskell Servant backend with PostgreSQL",
+  "keywords": [
+    "yeoman-generator",
+    "jhipster-blueprint",
+    "jhipster-9",
+    "haskell",
+    "servant",
+    "postgresql"
+  ],
+  "license": "Apache-2.0",
+  "author": "LLM",
+  "type": "module",
+  "bin": {
+    "jhipster-servant": "cli/cli.cjs"
+  },
+  "files": [
+    "cli",
+    "generators",
+    "!**/__*",
+    "!**/*.snap",
+    "!**/*.spec.?(c|m)?(j|t)s"
+  ],
+  "scripts": {
+    "ejslint": "ejslint generators/**/*.ejs",
+    "lint": "eslint",
+    "lint-fix": "npm run ejslint && npm run lint -- --fix",
+    "prettier-check": "prettier --check \"{,**/}*.{md,json,yml,html,cjs,mjs,js,cts,mts,ts,tsx,css,scss,vue,java}\"",
+    "prettier-format": "prettier --write \"{,**/}*.{md,json,yml,html,cjs,mjs,js,cts,mts,ts,tsx,css,scss,vue,java}\"",
+    "pretest": "npm run prettier-check && npm run lint",
+    "test": "vitest run",
+    "update-snapshot": "vitest run --update",
+    "vitest": "vitest"
+  },
+  "dependencies": {
+    "generator-jhipster": "9.4.0"
+  },
+  "devDependencies": {
+    "ejs-lint": "2.0.1",
+    "eslint": "10.10.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-prettier": "5.5.6",
+    "globals": "17.12.0",
+    "jiti": "2.7.0",
+    "prettier": "3.9.6",
+    "prettier-plugin-packagejson": "3.0.2",
+    "vitest": "5.0.0",
+    "yeoman-test": "11.8.2"
+  },
+  "engines": {
+    "generator-jhipster": "9.4.0",
+    "node": "^22.18.0 || >=24.11.0"
+  }
+}

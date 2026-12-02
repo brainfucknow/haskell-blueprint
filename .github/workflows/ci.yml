@@ -1,0 +1,103 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GHC_VERSION: '9.10.3'
+  CABAL_VERSION: '3.14.2.0'
+# Yeoman derives the namespace of the blueprint from the folder of its package,
+# so the checkout goes into a folder named after the package.
+defaults:
+  run:
+    working-directory: generator-jhipster-servant
+jobs:
+  generator:
+    name: generator tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: generator-jhipster-servant
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: generator-jhipster-servant/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  sample:
+    name: sample (${{ matrix.client }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [angular, react, vue]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: refapp
+          POSTGRES_PASSWORD: refapp
+          POSTGRES_DB: refapp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U refapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://refapp:refapp@localhost:5432/refapp
+      # Cypress 16.0.0 crashes with the Chrome 158 of the runner image. Its own
+      # image carries the Chrome it was released with.
+      CYPRESS_DOCKER_IMAGE: cypress/included:16.0.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: generator-jhipster-servant
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: generator-jhipster-servant/package-lock.json
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+      - name: Install HLint and Fourmolu
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/ndmitchell/hlint/releases/download/v3.10/hlint-3.10-x86_64-linux.tar.gz | tar xz -C "$RUNNER_TEMP"
+          cp -r "$RUNNER_TEMP/hlint-3.10/hlint" "$RUNNER_TEMP/hlint-3.10/data" "$HOME/.local/bin/"
+          curl -sSfL -o "$HOME/.local/bin/fourmolu" https://github.com/fourmolu/fourmolu/releases/download/v0.19.0.1/fourmolu-0.19.0.1-linux-x86_64
+          chmod +x "$HOME/.local/bin/fourmolu"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache Cabal store
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.local/state/cabal/store
+            ~/.cabal/store
+            ~/.cabal/packages
+            ~/.cache/cabal/packages
+          key: cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('generator-jhipster-servant/generators/servant-server/templates/server/cabal.project.freeze', 'generator-jhipster-servant/generators/servant-server/templates/server/_baseName_.cabal.ejs') }}
+          restore-keys: |
+            cabal-${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-
+      - run: npm ci
+      - name: Generate, build, test and run Cypress
+        run: scripts/sample-test.sh ${{ matrix.client }}
+      - name: Upload Cypress screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cypress-${{ matrix.client }}
+          path: |
+            ${{ runner.temp }}/sample-${{ matrix.client }}/tmp/cypress/screenshots
+            ${{ runner.temp }}/sample-${{ matrix.client }}/server.log
+          if-no-files-found: ignore

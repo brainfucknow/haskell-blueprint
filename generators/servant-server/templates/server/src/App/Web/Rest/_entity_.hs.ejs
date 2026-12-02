@@ -1,0 +1,97 @@
+<%_
+const fn = hs.functions;
+const wire = hs.withDto ? hs.dto : hs.json;
+const hasToMany = hs.toMany.length > 0;
+const imports = [];
+imports.push(`import App.Domain.${hs.type} (${importNames([`${hs.json} (..)`, ...(hs.withService ? [] : [fn.merge, fn.toRow])])})`);
+imports.push('import App.Info (alertPrefix)');
+if (hs.withService) imports.push(`import App.Service.${hs.type} qualified as Service`);
+if (hs.withDto) imports.push(`import App.Service.Dto.${hs.dto} (${hs.dto} (..))`);
+if (hs.withDto) imports.push(`import App.Service.Mapper.${hs.type}Mapper (toDto, toEntity)`);
+if (!hs.withService) imports.push(`import App.Repository.${hs.type} (${importNames([fn.delete, fn.find, fn.findAll, fn.insert, fn.replace, ...(hs.paginated ? [fn.sortColumn] : [])])})`);
+imports.push('import Data.Int (Int64)');
+if (hs.paginated && hasToMany) imports.push('import Data.Maybe (fromMaybe)');
+if (hs.paginated) imports.push('import Data.Text (Text)');
+imports.push('import JHipster.Auth (RequireUser)');
+imports.push(`import JHipster.Env (AppM${hs.paginated ? ', failWith' : ''}, runDb)`);
+imports.push(hs.paginated ? 'import JHipster.Pagination (PageParam, Paged, SizeParam, SortParams, pageRequest, paged, parseSort, resolveSort)' : 'import JHipster.Pagination (Page (..))');
+imports.push(`import JHipster.Rest (Alerted, Created, MergePatchJSON, Resource (..), createEntity, deleteEntity, getEntity${hs.withDto ? ', mapResource' : ''}, patchEntity, updateEntity)`);
+imports.push('import Servant');
+const sorted = imports;
+sorted.sort((a, b) => { const l = a.split(' ')[1], r = b.split(' ')[1]; return l < r ? -1 : l > r ? 1 : 0; });
+const repo = name => (hs.withService ? `Service.${name}` : fn[name]);
+const listType = hs.paginated ? `Paged [${wire}]` : `[${wire}]`;
+_%>
+-- | The REST resource of <%- hs.type %>.
+module App.Web.Rest.<%- hs.type %>
+  ( <%- hs.type %>Api
+  , <%- fn.server %>
+  ) where
+
+<%- sorted.join('\n') %>
+
+-- | Every route needs a token. It is checked before the body is read.
+type <%- hs.type %>Api =
+  "<%- hs.apiPath %>"
+    :> RequireUser
+    :> ( ReqBody '[JSON] <%- wire %> :> Verb 'POST 201 '[JSON] (Created <%- wire %>)
+           :<|> Capture "id" Int64 :> ReqBody '[JSON] <%- wire %> :> Put '[JSON] (Alerted <%- wire %>)
+           :<|> Capture "id" Int64 :> ReqBody '[MergePatchJSON, JSON] <%- wire %> :> Patch '[JSON] (Alerted <%- wire %>)
+<%_ if (hs.paginated) { _%>
+           :<|> PageParam :> SizeParam :> SortParams<%- hasToMany ? ' :> QueryParam "eagerload" Bool' : '' %> :> Get '[JSON] (<%- listType %>)
+<%_ } else { _%>
+           :<|> Get '[JSON] <%- listType %>
+<%_ } _%>
+           :<|> Capture "id" Int64 :> Get '[JSON] <%- wire %>
+           :<|> Capture "id" Int64 :> Verb 'DELETE 204 '[JSON] (Alerted NoContent)
+       )
+
+<%- fn.server %> :: ServerT <%- hs.type %>Api AppM
+<%- fn.server %> _user =
+  createEntity resource
+    :<|> updateEntity resource
+    :<|> patchEntity resource
+    :<|> list
+    :<|> getEntity resource
+    :<|> deleteEntity resource
+
+resource :: Resource <%- wire %>
+<%_ if (hs.withDto) { _%>
+resource = mapResource toDto toEntity entityResource
+
+entityResource :: Resource <%- hs.json %>
+entityResource =
+<%_ } else { _%>
+resource =
+<%_ } _%>
+  Resource
+    { name = "<%- hs.name %>"
+    , alertKey = alertPrefix <> ".<%- hs.alertKey %>"
+    , path = "/api/<%- hs.apiPath %>"
+    , getId = (.id)
+<%_ if (hs.withService) { _%>
+    , find = Service.findOne
+    , create = Service.save
+    , replace = Service.update
+    , merge = Service.partialUpdate
+    , remove = Service.delete
+<%_ } else { _%>
+    , find = <%- fn.find %>
+    , create = \body -> (`<%- fn.insert %>` body) <$> <%- fn.toRow %> body
+    , replace = \key body -> (\row -> <%- fn.replace %> key row body) <$> <%- fn.toRow %> body
+    , merge = <%- fn.merge %>
+    , remove = <%- fn.delete %>
+<%_ } _%>
+    }
+
+<%_ if (hs.paginated) { _%>
+list :: Maybe Text -> Maybe Text -> [Text]<%- hasToMany ? ' -> Maybe Bool' : '' %> -> AppM (<%- listType %>)
+list rawPage rawSize rawSort<%- hasToMany ? ' eager' : '' %> = do
+  ordering <- either failWith pure (resolveSort "<%- hs.name %>" <%- repo('sortColumn') %> (parseSort rawSort))
+  let request = pageRequest rawPage rawSize
+  page <- runDb (<%- repo('findAll') %> ordering (Just request) <%- hasToMany ? '(fromMaybe True eager)' : 'True' %>)
+  paged request <%- hs.withDto ? '(toDto <$> page)' : 'page' %>
+<%_ } else { _%>
+list :: AppM <%- listType %>
+list = <%- hs.withDto ? 'map toDto . (.items)' : '(.items)' %> <$> runDb (<%- repo('findAll') %> [] Nothing True)
+<%_ } _%>

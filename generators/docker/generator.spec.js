@@ -7,7 +7,7 @@ describe('SubGenerator docker of servant JHipster blueprint', () => {
     beforeAll(async function () {
       await helpers
         .run('jhipster:docker')
-        .withJHipsterConfig({ jwtSecretKey: 'c2VjcmV0' })
+        .withJHipsterConfig()
         .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
         .withConfiguredBlueprint()

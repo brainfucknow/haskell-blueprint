@@ -1,6 +1,6 @@
 -- | Account mails. This version does not deliver mail.
 --
--- With the @dev@ or @test@ profile the mail is written to the log with its
+-- With the @dev@ profile the mail is written to the log with its
 -- link, so the keys are at hand during development. With any other profile
 -- only the fact is logged: a log that carries usable activation and reset
 -- keys would let its readers take over accounts.

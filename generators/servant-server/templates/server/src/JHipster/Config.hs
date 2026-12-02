@@ -54,10 +54,10 @@ data Config = Config
   }
   deriving (Eq, Show)
 
--- | With the @dev@ or @test@ profile the default accounts exist and account
--- mails are written to the log.
+-- | With the @dev@ profile, and with no other, the default accounts exist
+-- and account mails are written to the log.
 isDevelopment :: Config -> Bool
-isDevelopment config = any (`elem` config.profiles) ["dev", "test"]
+isDevelopment config = "dev" `elem` config.profiles
 
 newtype ConfigError = ConfigError [Text]
   deriving (Eq, Show)

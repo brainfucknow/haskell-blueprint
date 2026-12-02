@@ -73,20 +73,25 @@ Each one ends with the generator tests, the sample test and a commit.
 
 ## Decisions taken inside the fixed frame
 
-| Topic                                                     | Decision                                                 | Why                                                                                                                                              |
-| --------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Migrations                                                | Versioned SQL, as fixed. Liquibase reuse is not proposed | Liquibase needs a JVM at deploy time, and the incremental changelogs are XML tied to Hibernate types                                             |
-| Admin UI                                                  | `withAdminUi` is forced to `false`                       | Metrics, logs, configuration and API docs pages need Spring actuator endpoints that are outside the v1 scope. The NestJS blueprint does the same |
-| Mail                                                      | Activation and reset mails are logged, not sent          | Mail delivery is not in the v1 list. The keys are in the log and the database                                                                    |
-| Fake data                                                 | Not generated                                            | The stock Cypress suite creates its own data                                                                                                     |
-| Entity ids                                                | `Long` ids only                                          | The reference JDL has no custom ids. Other id types stop generation with a message                                                               |
-| Entity options `filter`, `search`, `readOnly`, `embedded` | Stop generation with a message                           | Not in the v1 list                                                                                                                               |
-| Regex engine for `pattern`                                | `regex-tdfa` (POSIX ERE)                                 | Pure Haskell, no C dependency. Java-only syntax is listed in the README as a gap                                                                 |
+| Topic                                                     | Decision                                                                                                                                                                                     | Why                                                                                                                                                |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migrations                                                | Versioned SQL, as fixed. Liquibase reuse is not proposed                                                                                                                                     | Liquibase needs a JVM at deploy time, and the incremental changelogs are XML tied to Hibernate types                                               |
+| Admin UI                                                  | `withAdminUi` is forced to `false`                                                                                                                                                           | Metrics, logs, configuration and API docs pages need Spring actuator endpoints that are outside the v1 scope. The NestJS blueprint does the same   |
+| Mail                                                      | Not sent. With the `dev` profile activation and reset mails are logged with their link, otherwise only the fact is logged                                                                    | Mail delivery is not in the v1 list. A production log must not hold usable keys                                                                    |
+| Fake data                                                 | Not generated                                                                                                                                                                                | The stock Cypress suite creates its own data                                                                                                       |
+| Entity ids                                                | `Long` ids only                                                                                                                                                                              | The reference JDL has no custom ids. Other id types stop generation with a message                                                                 |
+| Entity options `filter`, `search`, `readOnly`, `embedded` | Stop generation with a message                                                                                                                                                               | Not in the v1 list                                                                                                                                 |
+| Regex engine for `pattern`                                | `regex-pcre-builtin` (PCRE, bundled C source)                                                                                                                                                | JDL patterns use `\d`, `\s` and `\w`, which POSIX regular expressions do not have. No system library is needed                                     |
+| CI providers                                              | GitHub Actions only, the others stop generation                                                                                                                                              | Their stock pipelines build with Maven or Gradle                                                                                                   |
+| Session cookies                                           | Blueprint owned `Protected` and `RequireUser` combinators check the bearer token with servant-auth's `verifyJWT`                                                                             | servant-auth's own `Auth` combinator sets a session cookie on every authenticated response. `RequireUser` also answers 401 before the body is read |
+| Default accounts                                          | `admin`/`admin` and `user`/`user` exist with the `dev` profile only, and in the schema the test suite creates for itself. `INITIAL_ADMIN_PASSWORD` creates the first administrator elsewhere | A deployment must not start with a known administrator password                                                                                    |
+| Signing key                                               | Required from the environment. The generator writes a random one into the git-ignored `server/.env` when that file does not exist, and stores it nowhere else                                | A key in a tracked file, such as `.yo-rc.json`, could end up signing tokens of a deployment                                                        |
 
 ## Status
 
-All nine milestones are implemented. Verified on 2026-12-01 with
-`scripts/sample-test.sh` for each client, against PostgreSQL 16:
+All nine milestones are implemented and merged to `main` (pull request #1).
+Verified by the GitHub Actions workflow of this repository on a clean runner,
+for commit `e20b636`, with `scripts/sample-test.sh` for each client:
 
 | Check                                                            | Angular      | React        | Vue          |
 | ---------------------------------------------------------------- | ------------ | ------------ | ------------ |
@@ -94,16 +99,21 @@ All nine milestones are implemented. Verified on 2026-12-01 with
 | Second generation changes nothing                                | passes       | passes       | passes       |
 | Fourmolu check and HLint                                         | clean        | clean        | clean        |
 | `cabal build all` with `-Wall -Werror`                           | passes       | passes       | passes       |
-| hspec suite                                                      | 166 examples | 166 examples | 166 examples |
+| hspec suite                                                      | 173 examples | 173 examples | 173 examples |
 | Stock Cypress suite                                              | 100 of 100   | 93 of 93     | 93 of 93     |
 
-Also verified by hand: an entity added to the generated Angular application
-(`Invoice`, with a relationship) adds two migration files, leaves the earlier
-ones untouched, and the application builds and passes its 179 examples.
+Cypress runs from `cypress/included:16.0.0` (Chrome 153). The generator tests
+(61) pass in the same workflow.
 
-The GitHub Actions workflow of this repository ran the same checks on a clean
-runner for commit `4248115`: generator tests and the three sample jobs passed
-(Cypress from `cypress/included:16.0.0`, Chrome 153).
+Also verified by hand, before the security fixes: an entity added to the
+generated Angular application (`Invoice`, with a relationship) adds two
+migration files, leaves the earlier ones untouched, and the application
+builds and passes its suite. And after them: with `APP_PROFILES=prod` on an
+empty database `admin`/`admin` is refused, the password from
+`INITIAL_ADMIN_PASSWORD` works, and the log holds no activation or reset key.
+
+A security review of the pull request raised seven findings. All are fixed,
+see entries 20 to 24 of `deviations.md`.
 
 Not verified:
 
@@ -120,22 +130,25 @@ much to split them afterwards into commits that each build.
 
 ## Open questions
 
-None of these changes scope, so work continues. They are listed for review.
+1. Mail delivery. Outside the `dev` profile registration, password reset and
+   the first login of users an administrator creates cannot complete until
+   mails are really sent, for example over SMTP.
+2. The blueprint is not published to npm (`"private": true`). It is licensed
+   under Apache-2.0, like JHipster and its official blueprints.
 
-1. The development sandbox blocks `downloads.haskell.org` and
-   `download.cypress.io`. GHC and Cabal were copied out of the official
-   `haskell:9.10.3` image, and Cypress ran from `cypress/included:16.0.0`
-   (`CYPRESS_DOCKER_IMAGE` of the sample script). CI on GitHub uses
-   `haskell-actions/setup` and the normal Cypress download.
-2. The reference answers `500` for unique and foreign key violations and for
-   unknown sort properties. The backend follows the contract for constraint
-   violations (the stock clients show the same error toast) and answers `400`
-   for unknown sort properties. See `deviations.md`.
-3. Whether activation and reset mails should be sent over SMTP in a later
-   version.
-4. Stock JHipster 9.4.0 adds `"defaultCommand": "app"` to `.yo-rc.json` on the
-   second JDL import of any application, with or without this blueprint. Three
-   attempts to store it on the first run from the blueprint had no effect, so
-   the idempotency check of the sample script does not count that one line.
-5. The blueprint is not published to npm. It is licensed under Apache-2.0,
-   like JHipster and its official blueprints.
+## Notes for whoever continues
+
+- The checkout folder has to be named `generator-jhipster-servant`, or be
+  linked with `npm link`. Yeoman derives the namespace from it.
+- The development sandbox blocked `downloads.haskell.org` and
+  `download.cypress.io`. GHC and Cabal were copied out of the official
+  `haskell:9.10.3` image there. CI on GitHub uses `haskell-actions/setup`.
+- Cypress 16.0.0 crashed with the Chrome 158 of the GitHub runner image, cause
+  not confirmed. The sample script takes `CYPRESS_DOCKER_IMAGE` for that
+  reason, and the workflow for generated applications uses Electron.
+- Stock JHipster 9.4.0 adds `"defaultCommand": "app"` to `.yo-rc.json` on the
+  second JDL import of any application, with or without this blueprint. Three
+  attempts to store it on the first run had no effect, so the idempotency
+  check of the sample script does not count that one line.
+- The reference answers `500` for unique and foreign key violations. The
+  backend follows it there, and departs from it where `deviations.md` says so.

@@ -255,7 +255,9 @@ scripts/sample-test.sh angular    # or react, vue
 `samples/reference.jdl`, regenerates it to check that nothing changes, runs
 Fourmolu and HLint, builds with `-Wall -Werror`, runs the hspec suite, builds
 the client, starts the backend and runs the stock Cypress suite. It needs a
-PostgreSQL it may use (`DATABASE_URL`) and the tools listed above. The GitHub
+PostgreSQL it may use (`DATABASE_URL`) and the tools listed above. A fresh
+application has no lockfile, so the script only lets npm install package
+versions that are at least three days old (`NPM_MIN_RELEASE_AGE_DAYS`). The GitHub
 Actions workflow runs it for the three clients on every push.
 
 `scripts/record-contract.sh` is the probe that recorded the reference

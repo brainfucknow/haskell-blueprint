@@ -19,15 +19,6 @@ export default class extends BaseApplicationGenerator {
     await this.dependsOnJHipster('server');
   }
 
-  get [BaseApplicationGenerator.CONFIGURING]() {
-    return this.asConfiguringTaskGroup({
-      // Stored so that regenerating keeps the development secret stable.
-      jwtSecret() {
-        this.jhipsterConfig.jwtSecretKey ??= randomBytes(64).toString('base64');
-      },
-    });
-  }
-
   get [BaseApplicationGenerator.COMPOSING]() {
     return this.asComposingTaskGroup({
       async composeDocker() {
@@ -44,7 +35,6 @@ export default class extends BaseApplicationGenerator {
           cabalVersion: CABAL_VERSION,
           hlintVersion: HLINT_VERSION,
           fourmoluVersion: FOURMOLU_VERSION,
-          jwtSecretKey: this.jhipsterConfig.jwtSecretKey,
         });
       },
     });
@@ -55,13 +45,15 @@ export default class extends BaseApplicationGenerator {
       async writeServer({ application }) {
         await this.writeFiles({ sections: serverFiles, context: application });
       },
-      // server/.env is ignored by git. It is the example plus the development signing key, so a
-      // generated application starts as it is. The key never goes into a tracked file.
-      writeLocalEnv({ application }) {
+      // server/.env is ignored by git. It is the example plus a random signing key, so a generated
+      // application starts as it is. The key exists in that file only: it is not stored in
+      // .yo-rc.json or any other tracked file, and an existing server/.env is left alone.
+      writeLocalEnv() {
+        if (this.existsDestination(`${SERVER_DIR}.env`)) return;
         const example = this.readDestination(`${SERVER_DIR}.env.example`);
         this.writeDestination(
           `${SERVER_DIR}.env`,
-          example.replace(/^JWT_BASE64_SECRET=$/m, `JWT_BASE64_SECRET=${application.jwtSecretKey}`),
+          example.replace(/^JWT_BASE64_SECRET=$/m, `JWT_BASE64_SECRET=${randomBytes(64).toString('base64')}`),
         );
       },
     });
